@@ -1,0 +1,262 @@
+:root {
+  --ink: #161d42;
+  --dusk: #33489a;
+  --frost: #eaf4fb;
+  --ice: #a9cdeb;
+  --berry: #c41e3f;
+  --lamp: #ffc154;
+  --display: "Rakkas", "Baloo Bhaijaan 2", serif;
+  --body: "Baloo Bhaijaan 2", "Segoe UI", Tahoma, sans-serif;
+  --slide: cubic-bezier(.12, .8, .2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--dusk);
+  color: var(--ink);
+  font-family: var(--body);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#frost { transition: opacity .9s ease; }
+#frost.is-melting { opacity: 0; pointer-events: none; }
+
+button, input, textarea { font: inherit; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+button { color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ---------- Top bar ---------- */
+.bar {
+  position: fixed; z-index: 5;
+  inset-block-start: 0; inset-inline: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+  pointer-events: none;
+}
+.bar button {
+  pointer-events: auto;
+  min-width: 44px; height: 44px; padding: 0 12px;
+  display: grid; place-items: center;
+  border-radius: 14px;
+  background: rgb(234 244 251 / .88);
+  font-weight: 700; font-size: 15px;
+}
+.bar svg { width: 22px; height: 22px; }
+#soundBtn[aria-pressed="false"] .waves { display: none; }
+#soundBtn[aria-pressed="true"] .muted { display: none; }
+
+/* Progress is a string of lamps: one lights up for every ornament caught */
+.garland { display: flex; gap: clamp(3px, 1vw, 8px); opacity: 0; transition: opacity .5s; }
+.garland.is-on { opacity: 1; }
+.garland i {
+  width: clamp(7px, 2.2vw, 11px); aspect-ratio: 11 / 14;
+  border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%;
+  background: rgb(234 244 251 / .28);
+  transition: background .3s, box-shadow .3s, transform .4s var(--slide);
+}
+.garland i.is-lit { background: var(--lamp); box-shadow: 0 0 12px 2px rgb(255 193 84 / .75); transform: scale(1.15); }
+
+/* ---------- Frosted window intro ---------- */
+.intro {
+  position: fixed; z-index: 3;
+  inset-inline: 0; inset-block-end: calc(26px + env(safe-area-inset-bottom));
+  display: grid; justify-items: center; gap: 12px;
+  padding-inline: 20px;
+  pointer-events: none;
+  transition: opacity .4s;
+}
+.intro.is-leaving { opacity: 0; }
+.intro p {
+  max-width: 30ch;
+  padding: 10px 18px;
+  border-radius: 18px;
+  background: rgb(240 248 253 / .95);
+  font-size: clamp(17px, 4.6vw, 21px); font-weight: 700; line-height: 1.45;
+  text-align: center; text-wrap: balance;
+}
+.intro button {
+  pointer-events: auto;
+  padding: 9px 16px;
+  border-radius: 12px;
+  background: var(--ink); color: var(--frost);
+  font-size: 15px; font-weight: 500;
+}
+
+/* ---------- Penguin speech bubble ---------- */
+.bubble {
+  position: fixed; z-index: 4; top: 0; left: 0;
+  max-width: min(250px, 72vw);
+  padding: 7px 14px 8px;
+  border-radius: 18px;
+  background: #fff;
+  font-size: 16px; font-weight: 700; line-height: 1.4; text-align: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity .2s;
+}
+.bubble.is-on { opacity: 1; }
+.bubble::after {
+  content: ""; position: absolute; top: 100%; left: var(--tail, 50%);
+  border: 8px solid transparent; border-top-color: #fff; border-bottom: 0;
+  transform: translateX(-50%);
+}
+
+/* ---------- Star button (sits on top of the canvas star) ---------- */
+.star-btn {
+  position: fixed; z-index: 4; top: 0; left: 0;
+  width: 96px; height: 96px; margin: -48px 0 0 -48px;
+  border-radius: 50%;
+  background: none;
+}
+.star-btn::before {
+  content: ""; position: absolute; inset: 0;
+  border-radius: 50%; border: 3px solid var(--lamp);
+  animation: ring 1.4s ease-out infinite;
+}
+@keyframes ring { from { transform: scale(.5); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+
+/* ---------- Question card: a letter held up in front of the scene ---------- */
+.quiz {
+  position: fixed; z-index: 4;
+  top: max(76px, 15%); left: 50%;
+  width: min(92vw, 420px);
+  translate: -50% 0;
+  padding: 22px 18px 20px;
+  border-radius: 20px;
+  background: #fff7ea;
+  box-shadow: 0 18px 50px rgb(22 29 66 / .4);
+  text-align: center;
+  animation: arrive .35s var(--slide);
+}
+.quiz:focus { outline: none; }
+.quiz p { font-size: clamp(20px, 5.6vw, 25px); font-weight: 700; line-height: 1.4; text-wrap: balance; overflow-wrap: anywhere; }
+.quiz__choices { display: grid; gap: 10px; margin-top: 16px; }
+.quiz .btn { display: flex; justify-content: center; gap: 8px; min-height: 54px; overflow-wrap: anywhere; }
+.quiz .is-right { background: #1f7a64; color: #fff; }
+.quiz .is-right::before { content: "✓"; }
+.quiz .is-wrong { background: linear-gradient(160deg, #fff, #bfe0f6 45%, #8fc1e6); box-shadow: inset 0 0 0 3px #fff; animation: shiver .09s linear 8 alternate; }
+.quiz .is-wrong::before { content: "✗"; }
+@keyframes arrive { from { transform: translateY(30px) scale(.8); opacity: 0; } }
+
+/* ---------- Sheets: the snow itself is the card ---------- */
+.sheet {
+  position: fixed; z-index: 3;
+  inset-inline: 0; inset-block-end: 0;
+  overflow: auto; touch-action: pan-y; overscroll-behavior: contain;
+  padding: 4px max(20px, 50% - 270px) calc(18px + env(safe-area-inset-bottom));
+}
+.sheet h2 { font-family: var(--display); font-weight: 400; color: var(--berry); overflow-wrap: anywhere; }
+.sheet a { text-decoration: none; touch-action: manipulation; }
+.sheet a:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.row .btn { flex: 1 1 auto; min-width: 0; min-height: 44px; padding-inline: 12px; font-size: 15px; }
+
+/* ---------- Setup form ---------- */
+.setup { max-height: 71%; }
+.setup h2 { font-size: clamp(28px, 8vw, 38px); line-height: 1.2; text-align: center; }
+.setup h2:focus { outline: none; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field { display: block; min-width: 0; margin-top: 8px; font-size: 15px; font-weight: 700; }
+.field > span { display: block; margin-bottom: 3px; }
+.field .field__top { display: flex; justify-content: space-between; align-items: center; }
+.setup input[type="text"], .setup textarea {
+  width: 100%; min-height: 46px; padding: 8px 12px;
+  border: 2px solid var(--ice); border-radius: 12px;
+  background: #fff; color: var(--ink);
+  font-size: 16px; font-weight: 500;            /* under 16px, iPhones zoom in on focus */
+}
+.setup textarea { display: block; resize: none; line-height: 1.5; touch-action: pan-y; }
+.setup input[type="text"]:focus, .setup textarea:focus { outline: none; border-color: var(--dusk); }
+.suggest { min-height: 32px; padding: 2px 12px; border-radius: 10px; background: var(--ink); color: var(--frost); font-size: 14px; font-weight: 500; }
+.question-box + .question-box { margin-top: 16px; padding-top: 8px; border-top: 2px dashed var(--ice); }
+.pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 0; border: 0; min-width: 0; }
+.pick legend { padding: 0; margin-bottom: 4px; font-size: 15px; font-weight: 700; }
+.pick label { position: relative; flex: 1 1 auto; cursor: pointer; }
+.pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pick span {
+  display: grid; place-items: center;
+  min-height: 46px; padding: 6px 14px;
+  border: 2px solid var(--ice); border-radius: 12px; background: #fff;
+  font-size: 16px; font-weight: 700;
+}
+.pick input:checked + span { background: var(--dusk); border-color: var(--dusk); color: #fff; }
+.pick input:focus-visible + span { outline: 3px solid var(--lamp); outline-offset: 2px; }
+.help { margin-top: 6px; font-size: 14px; font-weight: 500; line-height: 1.5; color: #46507d; }
+.help--warn { padding: 8px 12px; border-radius: 10px; background: #ffe9bd; color: var(--ink); }
+.error { min-height: 24px; margin-top: 8px; font-size: 15px; font-weight: 700; color: var(--berry); text-align: center; }
+.nav { display: flex; gap: 10px; }
+.nav .btn--yes { flex: 1; }
+.setup [data-step="3"] { text-align: center; }
+#linkBox { margin-top: 10px; font-size: 14px; text-overflow: ellipsis; }
+
+/* ---------- Finale ---------- */
+.finale {
+  max-height: 66%;
+  text-align: center;
+  opacity: 0; transform: translateY(24px);
+  transition: opacity .8s .5s, transform .9s .5s var(--slide);
+}
+.finale.is-on { opacity: 1; transform: none; }
+.finale h2 {
+  font-size: clamp(38px, min(11.5vw, 9.5vh), 76px); line-height: 1.02;
+}
+.finale h2 span { display: block; }
+.finale p { max-width: 38ch; margin: 8px auto 0; font-size: clamp(16px, 4.2vw, 19px); font-weight: 500; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
+.finale .question { margin-top: 12px; font-weight: 700; }
+.finale .signature { margin-top: 4px; font-family: var(--display); font-size: 28px; line-height: 1.2; color: var(--berry); }
+
+.choices { display: flex; justify-content: center; align-items: center; gap: 14px; min-height: 60px; margin-top: 8px; }
+#after .btn--yes { margin-top: 10px; }
+.btn {
+  display: inline-grid; place-items: center;
+  min-width: 96px; min-height: 48px; padding: 8px 24px;
+  border-radius: 16px;
+  font-size: 18px; font-weight: 700;
+}
+.btn--yes { background: var(--berry); color: #fff; transform: scale(var(--grow, 1)); transition: transform .4s var(--slide); }
+.btn--no { background: var(--ice); color: var(--ink); }
+.btn--no.is-loose {
+  position: fixed; z-index: 6; top: 0; left: 0; margin: 0;
+  transition: transform .75s var(--slide);
+}
+.btn--no.is-iced {
+  background: linear-gradient(160deg, #fff, #bfe0f6 45%, #8fc1e6);
+  box-shadow: inset 0 0 0 3px #fff;
+  animation: shiver .09s linear infinite alternate;
+}
+@keyframes shiver { from { margin-left: -2px; } to { margin-left: 2px; } }
+
+/* Wide screens and phones held sideways: greeting on one line */
+@media (min-width: 900px), (min-width: 560px) and (max-height: 480px) {
+  .finale h2 span { display: inline; }
+}
+@media (max-height: 480px) {
+  .intro { inset-block-end: 12px; gap: 6px; }
+  .intro p { max-width: none; padding: 6px 16px; font-size: 16px; }
+  .finale { padding-bottom: 10px; }
+  .finale p, .finale .question { margin-top: 2px; font-size: 16px; }
+  .choices { min-height: 50px; margin-top: 4px; }
+  .btn { min-height: 44px; }
+  .quiz { top: 58px; padding: 12px 16px; }
+  .quiz__choices { grid-template-columns: 1fr 1fr; margin-top: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-btn::before, .btn--no.is-iced, .quiz, .quiz .is-wrong { animation: none; }
+  .star-btn::before { opacity: 1; }
+  .finale, .btn--no.is-loose { transition-duration: .01s; transition-delay: 0s; }
+}

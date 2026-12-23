@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الشباك متلّج</title>
+<meta name="description" content="في بطريق واقف ورا الشباك ومعاه رسالة">
+<meta property="og:title" content="الشباك متلّج">
+<meta property="og:description" content="في بطريق واقف ورا الشباك ومعاه رسالة">
+<meta name="theme-color" content="#d9e9f6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700&family=Rakkas&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="content.js" defer></script>
+<script src="setup.js" defer></script>
+<script src="script.js" defer></script>
+</head>
+
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <canvas id="frost" aria-hidden="true"></canvas>
+
+  <header class="bar">
+    <button id="langBtn" type="button"></button>
+    <div id="garland" class="garland" role="img"></div>
+    <button id="soundBtn" type="button" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/>
+        <path class="waves" d="M15.500 9a4.500 4.500 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>
+        <path class="muted" d="M16 9.500l5 5M21 9.500l-5 5"/>
+      </svg>
+    </button>
+  </header>
+
+  <main>
+    <h1 id="pageTitle" class="sr-only"></h1>
+
+    <section id="intro" class="intro">
+      <p id="introHint"></p>
+      <button id="meltBtn" type="button"></button>
+    </section>
+
+    <p id="bubble" class="bubble" role="status"></p>
+    <button id="starBtn" class="star-btn" type="button" hidden></button>
+
+    <section id="quiz" class="quiz" role="dialog" aria-labelledby="quizText" tabindex="-1" hidden>
+      <p id="quizText" dir="auto"></p>
+      <div id="quizChoices" class="quiz__choices"></div>
+    </section>
+
+    <form id="setup" class="sheet setup" novalidate autocomplete="off" hidden>
+      <div data-step="0">
+        <h2 data-t="stepTitle.0"></h2>
+        <div class="pair">
+          <label class="field"><span data-t="fromLabel"></span><input name="from" type="text"></label>
+          <label class="field"><span data-t="toLabel"></span><input name="to" type="text"></label>
+        </div>
+        <fieldset class="pick">
+          <legend data-t="genderLabel"></legend>
+          <label><input type="radio" name="gender" value="f"><span data-t="girl"></span></label>
+          <label><input type="radio" name="gender" value="m"><span data-t="boy"></span></label>
+        </fieldset>
+        <fieldset class="pick" id="relationPick">
+          <legend data-t="relationLabel"></legend>
+        </fieldset>
+      </div>
+
+      <div data-step="1" hidden>
+        <h2 data-t="stepTitle.1"></h2>
+        <p class="help" data-t="questionsHelp"></p>
+        <div class="question-box" data-question="0">
+          <label class="field"><span class="field__top"><span data-t="questionLabel.0"></span><button type="button" class="suggest" data-suggest="q0" data-t="suggest"></button></span>
+            <input name="q0" type="text"></label>
+          <div class="pair">
+            <label class="field"><span data-t="rightLabel"></span><input name="r0" type="text"></label>
+            <label class="field"><span data-t="wrongLabel"></span><input name="w0" type="text"></label>
+          </div>
+        </div>
+        <div class="question-box" data-question="1">
+          <label class="field"><span class="field__top"><span data-t="questionLabel.1"></span><button type="button" class="suggest" data-suggest="q1" data-t="suggest"></button></span>
+            <input name="q1" type="text"></label>
+          <div class="pair">
+            <label class="field"><span data-t="rightLabel"></span><input name="r1" type="text"></label>
+            <label class="field"><span data-t="wrongLabel"></span><input name="w1" type="text"></label>
+          </div>
+        </div>
+        <div class="question-box" data-question="2">
+          <label class="field"><span class="field__top"><span data-t="questionLabel.2"></span><button type="button" class="suggest" data-suggest="q2" data-t="suggest"></button></span>
+            <input name="q2" type="text"></label>
+          <div class="pair">
+            <label class="field"><span data-t="rightLabel"></span><input name="r2" type="text"></label>
+            <label class="field"><span data-t="wrongLabel"></span><input name="w2" type="text"></label>
+          </div>
+        </div>
+      </div>
+
+      <div data-step="2" hidden>
+        <h2 data-t="stepTitle.2"></h2>
+        <label class="field"><span class="field__top"><span data-t="messageLabel"></span><button type="button" class="suggest" data-suggest="message" data-t="suggest"></button></span>
+          <textarea name="message" rows="3"></textarea></label>
+        <label class="field"><span class="field__top"><span data-t="askLabel"></span><button type="button" class="suggest" data-suggest="ask" data-t="suggest"></button></span>
+          <input name="ask" type="text"></label>
+        <p class="help" data-t="askHelp"></p>
+      </div>
+
+      <div data-step="3" hidden>
+        <h2 data-t="stepTitle.3"></h2>
+        <a id="sendInvite" class="btn btn--yes" target="_blank" rel="noopener" data-t="sendInvite"></a>
+        <div class="row">
+          <button id="copyLink" class="btn btn--no" type="button" data-t="copyLink"></button>
+          <a id="preview" class="btn btn--no" target="_blank" rel="noopener" data-t="preview"></a>
+        </div>
+        <input id="linkBox" type="text" dir="ltr" readonly>
+        <p class="help" data-t="linkNote"></p>
+        <p class="help help--warn" id="localNote" data-t="localNote" hidden></p>
+      </div>
+
+      <p id="setupError" class="error" role="alert"></p>
+      <div class="nav">
+        <button id="backBtn" class="btn btn--no" type="button" data-t="back"></button>
+        <button id="nextBtn" class="btn btn--yes" type="submit"></button>
+      </div>
+    </form>
+
+    <section id="finale" class="sheet finale" hidden>
+      <h2><span id="greeting"></span> <span id="toName" dir="auto"></span></h2>
+      <p id="message" dir="auto"></p>
+      <p id="signature" class="signature" dir="auto"></p>
+      <div id="ask">
+        <p id="question" class="question" dir="auto"></p>
+        <div class="choices" id="choices">
+          <button id="yesBtn" class="btn btn--yes" type="button"></button>
+          <button id="noBtn" class="btn btn--no" type="button"></button>
+        </div>
+      </div>
+      <div id="after" hidden>
+        <p id="afterText" class="question"></p>
+        <a id="sendReply" class="btn btn--yes" target="_blank" rel="noopener"></a>
+        <div class="row">
+          <button id="copyReply" class="btn btn--no" type="button"></button>
+          <button id="makeOwn" class="btn btn--no" type="button"></button>
+          <button id="againBtn" class="btn btn--no" type="button"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+</body>
+</html>
