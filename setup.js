@@ -7,7 +7,7 @@ const Setup = (() => {
   const $ = id => document.getElementById(id);
   const form = $('setup'), field = form.elements;
   const steps = [...form.querySelectorAll('[data-step]')];
-  // Two names, a relationship and six taps. Writing your own words is a side trip from the link.
+  // Two names, a relationship and eight taps. Writing your own words is a side trip from the link.
   const NEXT = { who: 'likes', likes: 'hates', hates: 'link', message: 'link' };
   const BACK = { who: 'home', likes: 'who', hates: 'likes', link: 'hates', message: 'link' };
   let step = 'home', lang = 'ar', hooks = {};
@@ -38,34 +38,89 @@ const Setup = (() => {
   const card = () => ({
     lang, relation: value('relation'), gender: value('gender'), from: value('from'), to: value('to'),
     message: value('message'), ask: value('ask'),
-    likes: value('likes'), hates: value('hates'),
+    likes: value('likes'), hates: value('hates'), photo: value('photo'),
   });
 
   /* ---------- Likes and dislikes ---------- */
   function pickThing(name, id) {
     const list = [...value(name)], other = name === 'likes' ? 'hates' : 'likes', adding = !list.includes(id);
-    if (adding) { list.push(id); if (list.length > Post.PICKS) list.shift(); } else list.splice(list.indexOf(id), 1);
+    if (adding) list.push(id); else list.splice(list.indexOf(id), 1);
     field[name].value = list.join('');
     field[other].value = value(other).replace(id, '');
     $('setupError').textContent = '';
     showTiles();
     changed();
-    // The third tap moves on by itself, after a moment to see it land
-    if (adding && list.length === Post.PICKS) setTimeout(() => { if (step === name && value(name).length === Post.PICKS) show(NEXT[name]); }, 450);
+    // The last tap moves on by itself, after a moment to see it land
+    if (adding && list.length === Post.PICKS) setTimeout(() => { if (step === name && value(name).length === Post.PICKS) show(NEXT[name]); }, 700);
   }
 
   function showTiles() {
     for (const tile of form.querySelectorAll('.tile')) {
-      const name = tile.parentElement.dataset.tiles, { id } = tile.dataset;
-      tile.setAttribute('aria-pressed', value(name).includes(id));
-      tile.disabled = name === 'hates' && value('likes').includes(id);
+      const name = tile.parentElement.dataset.tiles, { id } = tile.dataset, picked = value(name).includes(id);
+      const locked = name === 'hates' && value('likes').includes(id);
+      tile.setAttribute('aria-pressed', picked);
+      tile.classList.toggle('is-locked', locked);
+      tile.disabled = locked || (!picked && value(name).length >= Post.PICKS);      // four picked: the rest close
       tile.lastChild.textContent = Post.thing(id)[lang];
     }
+    for (const el of form.querySelectorAll('[data-count]')) el.textContent = Post.fill(text().picked, 'm', { n: value(el.dataset.count).length, all: Post.PICKS });
+  }
+
+  /* ---------- The optional photo ---------- */
+  let photosWork = false;
+  fetch(Post.PHOTOS).then(r => { photosWork = r.status === 204; showPhoto(); }).catch(() => {});       // no server, no photos
+
+  // Drawing it again makes it small and drops hidden details such as where it was taken
+  async function shrink(file) {
+    const url = URL.createObjectURL(file), img = new Image();
+    try {
+      img.src = url;
+      await img.decode();
+      const scale = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.naturalWidth * scale), height: Math.round(img.naturalHeight * scale) });
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      for (const quality of [.8, .6, .4]) {
+        const blob = await new Promise(done => c.toBlob(done, 'image/jpeg', quality));
+        if (blob && blob.size <= 390_000) return blob;
+      }
+      throw new Error('too big');
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  let upload = 0;                                              // only the newest choice counts
+  async function addPhoto(file) {
+    const mine = ++upload;
+    $('setupError').textContent = '';
+    showPhoto(true);
+    let id = '';
+    try {
+      const answer = await fetch(Post.PHOTOS, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: await shrink(file) });
+      if (answer.ok) ({ id } = await answer.json());
+    } catch { /* not a picture, or no connection */ }
+    if (mine !== upload) return;
+    if (Post.isPhoto(id)) field.photo.value = id; else $('setupError').textContent = text().errPhoto;
+    changed();
+    if (step === 'link') showLink(); else showPhoto();
+  }
+
+  function showPhoto(busy = false) {
+    const id = value('photo');
+    $('photoBox').hidden = !photosWork;
+    $('photoBox').classList.toggle('is-busy', busy);
+    $('photoLabel').textContent = busy ? text().photoBusy : text().addPhoto;
+    $('photoPick').hidden = Boolean(id) && !busy;
+    $('photoShown').hidden = !id || busy;
+    if (id && !$('photoThumb').src.endsWith(id)) $('photoThumb').src = Post.photoUrl(id);
+    $('photoThumb').alt = text().photoAlt;
+    // Sending now would leave the photo behind
+    for (const el of [$('sendInvite'), $('copyLink'), $('preview')]) el.inert = busy;
   }
 
   /* ---------- Suggestions ---------- */
   const LISTS = { message: 'messages', ask: 'asks' };
-  const listFor = name => relationText()[LISTS[name]].map(line => Post.fill(line, value('gender')));
+  const listFor = name => Post.readyLines({ lang, relation: value('relation') || 'any', gender: value('gender') }, LISTS[name]);
   const isSuggested = name => Object.values(Post.RELATION_TEXT).flatMap(Object.values)
     .some(r => r[LISTS[name]].some(line => [Post.fill(line, 'm'), Post.fill(line, 'f')].includes(value(name))));
 
@@ -124,10 +179,12 @@ const Setup = (() => {
     $('bestLine').textContent = Post.fill(text().overBest, 'm', { n: best });
   }
 
+  let invite = '';                                             // the whole message, link included
   function showLink() {
     const made = card(), link = location.href.split('#')[0] + Post.toHash(made);
-    const invite = Post.fill(text().invite, made.gender, { from: made.from });
-    $('sendInvite').href = Post.whatsapp(`${invite}\n${link}`);
+    invite = Post.toInvite(made, link);
+    $('sendInvite').href = Post.whatsapp(invite);
+    showPhoto();
     $('preview').href = $('linkBox').value = link;
     // The sender always sees what is about to be said in their name
     $('saysText').replaceChildren(...[made.message, made.ask]
@@ -166,7 +223,7 @@ const Setup = (() => {
   /* options: onStep(line), onPicks(likes, hates), onPlay(), best(), target (score to beat), names, broken */
   function start(options) {
     hooks = options;
-    if (options.names) { form.reset(); field.likes.value = field.hates.value = ''; field.from.value = options.names.from; field.to.value = options.names.to; } else restore();
+    if (options.names) { form.reset(); field.likes.value = field.hates.value = field.photo.value = ''; field.from.value = options.names.from; field.to.value = options.names.to; } else restore();
     form.hidden = false;
     show(options.names ? 'who' : 'home', false);
     if (options.broken) { $('setupError').hidden = false; $('setupError').textContent = text().broken; }
@@ -189,10 +246,12 @@ const Setup = (() => {
   $('shuffleBtn').addEventListener('click', shuffle);
   $('customizeBtn').addEventListener('click', () => show('message'));
   for (const button of form.querySelectorAll('[data-suggest]')) button.addEventListener('click', () => suggest(button.dataset.suggest));
+  $('photoInput').addEventListener('change', e => { const [file] = e.target.files; e.target.value = ''; if (file) addPhoto(file); });
+  $('photoRemove').addEventListener('click', () => { field.photo.value = ''; changed(); showLink(); });
   $('linkBox').addEventListener('focus', e => e.target.select());
   $('copyLink').addEventListener('click', async e => {
     const button = e.currentTarget;
-    if (await Post.copy($('linkBox').value)) button.textContent = text().copied;
+    if (await Post.copy(invite)) button.textContent = text().copied;
     else { $('linkBox').focus(); return; }
     setTimeout(() => { button.textContent = text().copyLink; }, 1600);
   });

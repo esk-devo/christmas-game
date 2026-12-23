@@ -8,16 +8,17 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 
-<!-- The card WhatsApp shows. After the game is online, put its full address before og.jpg,
-     for example https://my-game.vercel.app/og.jpg (WhatsApp needs the whole address). -->
-<meta property="og:image" content="og.jpg">
+<!-- The card WhatsApp shows. It needs whole addresses: change both if the game moves to another domain. -->
+<meta property="og:url" content="https://christmas-game-vert.vercel.app/">
+<meta property="og:image" content="https://christmas-game-vert.vercel.app/og.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="بطريق شايل شنطة بوسطة جنب شجرة منوّرة">
 <meta property="og:type" content="website">
-<meta property="og:title" content="البطريق المرسال">
-<meta property="og:description" content="في بطريق واقف ورا الشباك ومعاه حاجة ليك">
+<meta property="og:site_name" content="البطريق المرسال">
+<meta property="og:title" content="في بطريق متلّج ورا شباكك ومعاه حاجة ليك 🐧">
+<meta property="og:description" content="دقيقة لعب من غير تحميل ولا تسجيل. لقّط اللي صاحبك بيحبه واهرب من اللي بيكرهه.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#d9e9f6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -92,14 +93,14 @@
 
       <div data-step="likes" hidden>
         <h2 data-t="stepTitle.likes"></h2>
-        <p class="help" data-t="likesHelp"></p>
+        <p class="help help--count"><span data-t="likesHelp"></span> <b data-count="likes"></b></p>
         <div class="tiles" data-tiles="likes"></div>
         <input name="likes" type="hidden">
       </div>
 
       <div data-step="hates" hidden>
         <h2 data-t="stepTitle.hates"></h2>
-        <p class="help" data-t="hatesHelp"></p>
+        <p class="help help--count"><span data-t="hatesHelp"></span> <b data-count="hates"></b></p>
         <div class="tiles" data-tiles="hates"></div>
         <input name="hates" type="hidden">
       </div>
@@ -115,6 +116,14 @@
 
       <div data-step="link" hidden>
         <h2 data-t="stepTitle.link"></h2>
+        <div id="photoBox" class="photo-box" hidden>
+          <label id="photoPick" class="btn btn--no"><input id="photoInput" type="file" accept="image/*"><span id="photoLabel"></span></label>
+          <div id="photoShown" class="photo-shown" hidden>
+            <img id="photoThumb" class="polaroid" alt="">
+            <div><p class="help" data-t="photoNote"></p><button id="photoRemove" class="suggest" type="button" data-t="removePhoto"></button></div>
+          </div>
+          <input name="photo" type="hidden">
+        </div>
         <a id="sendInvite" class="btn btn--yes" target="_blank" rel="noopener" data-t="sendInvite"></a>
         <div class="row">
           <button id="copyLink" class="btn btn--no" type="button" data-t="copyLink"></button>
@@ -153,6 +162,7 @@
 
     <section id="finale" class="sheet finale" hidden>
       <h2><span id="greeting"></span> <span id="toName" dir="auto"></span></h2>
+      <img id="photo" class="polaroid" alt="" hidden>
       <p id="message" dir="auto"></p>
       <p id="signature" class="signature" dir="auto"></p>
       <div id="ask">

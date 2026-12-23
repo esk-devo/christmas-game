@@ -69,17 +69,30 @@ const Post = (() => {
       /* ---------- Making a card ---------- */
       play: 'العب دلوقتي', playTarget: 'قبول التحدي', send: 'رسالة لحد', homeTarget: 'وصلك تحدي: %n نقطة. نكسره؟',
       cardSays: 'البطريق هيقول:', shuffle: 'كلام تاني', customize: 'أكتب بنفسي',
-      invite: 'في بطريق واقف ورا شباكك ومعاه رسالة من %from. امسح{|ي} التلج وشوف{|ي} معاه إيه:',
-      stepSay: { home: 'نلعب ولا أوصّل رسالة لحد؟', who: 'من مين لمين؟ والباقي عليّا', likes: 'إيه 3 حاجات مفضّلة عندك؟', hates: 'و3 حاجات ممنوعة خالص؟', message: 'وأقول إيه في الآخر؟', link: 'الشنطة جاهزة، أطير؟ آه صح، مبطيرش' },
+      /* The WhatsApp message. %dare comes from the relationship, %things are the picked emoji in mixed order. */
+      invite: [
+        'يا %to، في بطريق متلّج واقف ورا شباكك 🐧❄️',
+        'معاه رسالة مني، ومش راضي يسلّمها غير لما تثبت{|ي} إنك عارف{|ا}ني بجد.',
+        '',
+        'أنهي من دول بحبه، وأنهي بكرهه؟',
+        '%things',
+        '',
+        '%dare',
+      ],
+      invitePhoto: 'وفي صورة لينا سوا مستخبية في الآخر 📸',
+      inviteEnd: 'دقيقة لعب، بتفتح على طول من غير تحميل ولا تسجيل:\n%link\n\n- %from',
+      stepSay: { home: 'نلعب ولا أوصّل رسالة لحد؟', who: 'من مين لمين؟ والباقي عليّا', likes: 'إيه 4 حاجات مفضّلة عندك؟', hates: 'قفلنا! و4 ممنوعات؟', message: 'وأقول إيه في الآخر؟', link: 'الشنطة جاهزة، أطير؟ آه صح، مبطيرش' },
       stepTitle: { home: 'البطريق المرسال', who: 'مين لمين؟', likes: 'المفضّلات', hates: 'الممنوعات', message: 'الرسالة', link: 'اللينك جاهز' },
       fromLabel: 'اسمك', toLabel: 'الرسالة لمين؟',
       genderLabel: 'بنت ولا ولد؟', girl: 'بنت', boy: 'ولد',
       relationLabel: 'إنتو إيه لبعض؟', love: 'حبايب', friends: 'صحاب', siblings: 'إخوات', family: 'أهل', any: 'حاجة تانية',
-      likesHelp: '3 حاجات بس. دي اللي المفروض تتلقّط وسط اللعب.', hatesHelp: 'دي اللي المفروض نهرب منها. اللي يلقّطها يتجمّد.', errPicks: 'محتاجين 3 حاجات.',
+      likesHelp: 'دي اللي المفروض تتلقّط وسط اللعب.', hatesHelp: 'دي اللي المفروض نهرب منها. اللي يلقّطها يتجمّد.', errPicks: 'محتاجين 4 حاجات.', picked: '%n من %all',
+      addPhoto: '📷 صورة ليكم سوا (اختياري)', removePhoto: 'شيل الصورة', photoBusy: 'بنحفظ الصورة..', photoAlt: 'صورتكم سوا',
+      photoNote: 'هتظهر في آخر اللعبة. بتتحفظ 30 يوم، وأي حد معاه اللينك يقدر يشوفها.', errPhoto: 'الصورة دي منفعتش. نجرّب واحدة تانية؟',
       suggest: 'اقتراح',
       messageLabel: 'رسالتك', askLabel: 'السؤال الأخير', askHelp: 'إجابته أيوه أو لأ، وزرار «لأ» بيتزحلق.',
       next: 'التالي', back: 'رجوع', finish: 'اللينك',
-      sendInvite: 'إرسال على واتساب', copyLink: 'نسخ اللينك', preview: 'تجربة قبل الإرسال', linkLabel: 'لينك اللعبة',
+      sendInvite: 'إرسال على واتساب', copyLink: 'نسخ الرسالة', preview: 'تجربة قبل الإرسال', linkLabel: 'لينك اللعبة',
       linkNote: 'الكلام كله جوه اللينك، يعني أي حد معاه اللينك يقدر يشوفه.',
       localNote: 'اللينك ده شغال على الجهاز ده بس. لازم اللعبة تترفع على استضافة عشان يفتح عند حد تاني.',
       errNames: 'ناقص اسم.', errGender: 'بنت ولا ولد؟ عشان كلام البطريق يطلع مظبوط.', errRelation: 'إنتو إيه لبعض؟ لازم اختيار.',
@@ -138,17 +151,29 @@ const Post = (() => {
 
       play: 'Play now', playTarget: 'Accept the challenge', send: 'Message someone', homeTarget: 'You have been challenged: %n points. Shall we?',
       cardSays: 'The penguin will say:', shuffle: 'Something else', customize: 'Write my own',
-      invite: 'A penguin is standing outside your window with a message from %from. Wipe the ice and see what it says:',
-      stepSay: { home: 'Shall we play, or do I deliver a message?', who: 'From who, to who? I will do the rest', likes: 'Which 3 things do you love?', hates: 'And 3 things you can’t stand?', message: 'And what do I say at the end?', link: 'Time to fly! Oh, I can’t' },
+      invite: [
+        '%to, there is a frozen penguin outside your window 🐧❄️',
+        'It has a message from me, but it will not hand it over until you prove you really know me.',
+        '',
+        'Which of these do I love, and which can I not stand?',
+        '%things',
+        '',
+        '%dare',
+      ],
+      invitePhoto: 'And there is a photo of us hidden at the end 📸',
+      inviteEnd: 'One minute to play, opens right away, nothing to install or sign up for:\n%link\n\n- %from',
+      stepSay: { home: 'Shall we play, or do I deliver a message?', who: 'From who, to who? I will do the rest', likes: 'Which 4 things do you love?', hates: 'Locked! And 4 you can’t stand?', message: 'And what do I say at the end?', link: 'Time to fly! Oh, I can’t' },
       stepTitle: { home: 'The postal penguin', who: 'Who is it for?', likes: 'Things you love', hates: 'Things you can’t stand', message: 'The message', link: 'Your link is ready' },
       fromLabel: 'Your name', toLabel: 'Who is it for?',
       genderLabel: 'Girl or boy?', girl: 'Girl', boy: 'Boy',
       relationLabel: 'What are you two?', love: 'In love', friends: 'Friends', siblings: 'Siblings', family: 'Family', any: 'Something else',
-      likesHelp: 'Just three. These should be caught during the game.', hatesHelp: 'These should be dodged. Catching one freezes the penguin.', errPicks: 'Three things are needed.',
+      likesHelp: 'These should be caught during the game.', hatesHelp: 'These should be dodged. Catching one freezes the penguin.', errPicks: 'Four things are needed.', picked: '%n of %all',
+      addPhoto: '📷 A photo of you two (optional)', removePhoto: 'Remove photo', photoBusy: 'Saving the photo..', photoAlt: 'The two of you',
+      photoNote: 'It appears at the end of the game. It is kept for 30 days, and anyone with the link can see it.', errPhoto: 'That photo did not work. Try another one?',
       suggest: 'Suggest',
       messageLabel: 'Your message', askLabel: 'The last question', askHelp: 'Answered with yes or no, and the No button is slippery.',
       next: 'Next', back: 'Back', finish: 'Get the link',
-      sendInvite: 'Send on WhatsApp', copyLink: 'Copy the link', preview: 'Try it first', linkLabel: 'Game link',
+      sendInvite: 'Send on WhatsApp', copyLink: 'Copy the message', preview: 'Try it first', linkLabel: 'Game link',
       linkNote: 'Everything you wrote is inside the link, so anyone who has the link can read it.',
       localNote: 'This link only works on this device. The game has to be hosted online before anyone else can open it.',
       errNames: 'A name is missing.', errGender: 'Girl or boy? The Arabic version needs it to talk properly.', errRelation: 'Pick what you two are.',
@@ -158,32 +183,38 @@ const Post = (() => {
   };
 
   /* What changes with the relationship. To add one: add it here in both languages,
-     add its name to TEXT, a radio button in index.html, and append its key to RELATIONS. */
+     add its name to TEXT, and append its key to RELATIONS.
+     Links store a ready-made line by its position: add new asks and messages at the end, and never move or edit old ones. */
   const RELATIONS = ['love', 'friends', 'siblings', 'family', 'any'];
   const RELATION_TEXT = {
     ar: {
       love: {
         greeting: 'يا حبيب{ي|تي}',
+        dare: 'اللي بيحب بجد بيجيبها 100% 😏',
         asks: ['هتفضل{|ي} تحب{|ي}ني السنة الجاية كمان؟', 'نتجوز؟', 'وحشتك؟', 'الخروجة الجاية على مزاجي؟'],
         messages: ['وجودك هو الدفا اللي في أيامي، حتى لو الهرم نفسه تلّج.', 'لو الدنيا كلها تلّجت، كفاية عليا إيدك.', 'كل يوم معاك{|ي} أحلى من اللي قبله، وده مش كلام بطاريق.'],
       },
       friends: {
         greeting: 'يا صاحب{ي|تي}',
+        dare: 'اللي يجيب أقل من 50% العشا عليه 😏',
         asks: ['هتفضل{|ي} مستحمل{|ا}ني السنة الجاية كمان؟', 'العشا الجاي على حسابك؟', 'أنا رقم واحد في صحابك؟', 'معترف{|ة} إني كنت صح؟'],
         messages: ['الدنيا برد بس صحبتك مدفّياها. ومتتعوّد{|ي}ش على الكلام ده.', 'لو الهرم تلّج ووقع، هتلاقيني جنبك بصوّر وبضحك.', 'شكراً إنك مستحمل{|ة} كل ده. المرتب مش هيزيد.'],
       },
       siblings: {
         greeting: 'يا {أخويا|أختي}',
+        dare: 'لو وقعت{|ي} في حاجة، الريموت معايا أسبوع 😏',
         asks: ['هتبطّل{|ي} تاخد{|ي} حاجتي؟', 'الريموت معايا النهارده؟', 'ماما بتحبني أكتر؟', 'هتعمل{|ي}لي شاي؟'],
         messages: ['بنتخانق كل يوم، بس محدش غيري يزعّلك.', 'لو الهرم تلّج، هقول لماما إن إنت{|ي} السبب.', 'شكراً إنك موجود{|ة}. بس رجّع{|ي} الشاحن.'],
       },
       family: {
         greeting: 'يا غالي{|ة}',
+        dare: 'محدش هيجيبها 100% غيرك{|ي} ❤️',
         asks: ['هتفضل{|ي} تدعيلي؟', 'هناكل محشي الجمعة الجاية؟', 'وحشتك؟', 'أنا رقم واحد عندك؟'],
         messages: ['البيت دفا عشان إنت{|ي} فيه، حتى لو الهرم نفسه تلّج.', 'شكراً على كل مرة قلت{|ي}لي فيها «البس تقيل».', 'مهما الدنيا بردت، لمّتنا بتدفّيها.'],
       },
       any: {
         greeting: 'العزيز{|ة}',
+        dare: 'كل غلطة بتجمّد البطريق أكتر 🧊',
         asks: ['نتقابل قريب؟', 'القهوة الجاية على حسابك؟', 'الهدية وصلت لقلبك؟', 'البطريق شاطر؟'],
         messages: ['الدنيا برد، فقلت أبعت بطريق يطمّن عليك{|ي}.', 'كلمة صغيرة من ورا الشباك: وجودك فارق.', 'لو الهرم نفسه تلّج، برضه هفتكرك.'],
       },
@@ -191,26 +222,31 @@ const Post = (() => {
     en: {
       love: {
         greeting: 'My love,',
+        dare: 'True love scores 100% 😏',
         asks: ['Will you still love me next year too?', 'Marry me?', 'Did you miss me?', 'Do I pick our next date?'],
         messages: ['You are the warm part of my days, even if the pyramids themselves freeze over.', 'If the whole world froze, your hand would be enough.', 'Every day with you beats the one before, and that is not just penguin talk.'],
       },
       friends: {
         greeting: 'My friend,',
+        dare: 'Under 50% and dinner is on you 😏',
         asks: ['Will you still put up with me next year?', 'Is the next dinner on you?', 'Am I your best friend?', 'Do you admit I was right?'],
         messages: ['It is cold out, but you make it warmer. Do not get used to me saying that.', 'If the pyramids freeze and fall over, I will be next to you, filming and laughing.', 'Thank you for putting up with all this. There is no raise coming.'],
       },
       siblings: {
         greeting: 'Dear {brother|sister},',
+        dare: 'One mistake and I get the remote for a week 😏',
         asks: ['Will you stop taking my things?', 'Do I get the remote today?', 'Am I mum’s favourite?', 'Will you make me tea?'],
         messages: ['We fight every day, but nobody else gets to upset you.', 'If the pyramids freeze, I am telling mum it was you.', 'Thank you for being here. Now give my charger back.'],
       },
       family: {
         greeting: 'My dear,',
+        dare: 'Nobody but you can get 100% ❤️',
         asks: ['Will you keep me in your prayers?', 'Are we eating together on Friday?', 'Did you miss me?', 'Am I your favourite?'],
         messages: ['Home is warm because you are in it, even if the pyramids freeze.', 'Thank you for every time you told me to dress warm.', 'However cold it gets, being together warms it up.'],
       },
       any: {
         greeting: 'Dear',
+        dare: 'Every mistake freezes the penguin a bit more 🧊',
         asks: ['Shall we meet soon?', 'Is the next coffee on you?', 'Did this make you smile?', 'Did the penguin do well?'],
         messages: ['It is cold out, so I sent a penguin to check on you.', 'A small word from behind the window: you matter.', 'Even if the pyramids freeze, I will still think of you.'],
       },
@@ -232,7 +268,7 @@ const Post = (() => {
     { emoji: '🎮', ar: 'الجيمز', en: 'Video games' }, { emoji: '✈️', ar: 'السفر', en: 'Travelling' },
     { emoji: '🚗', ar: 'الزحمة', en: 'Traffic' }, { emoji: '📞', ar: 'المكالمات', en: 'Phone calls' },
   ];
-  const PICKS = 3;                                             // how many to like, and how many to dislike
+  const PICKS = 4;                                             // how many to like, and how many to dislike
   const thingId = index => index.toString(36);
   const thing = id => THINGS[parseInt(id, 36)];
 
@@ -243,8 +279,11 @@ const Post = (() => {
     .replace(/\{([^|{}]*)\|([^|{}]*)\}/g, (_, m, f) => gender === 'f' ? f : m)
     .replace(/%(\w+)/g, (_, key) => values[key] ?? '');
 
+  // The ready-made lines of a relationship, for example readyLines(card, 'asks')
+  const readyLines = ({ lang, relation, gender }, list) => RELATION_TEXT[lang][relation][list].map(line => fill(line, gender));
+
   /* =====================================================================
-     The card travels inside the link, after the #, so it never reaches a server
+     The card travels inside the link, after the #, so its words never reach a server
      ===================================================================== */
   const LIMIT = { name: 20, message: 200, ask: 80 };
   const SEPARATOR = '\u001f', PREFIX = '#m=', END = 'z';     // END shows that the link was not cut short
@@ -274,26 +313,52 @@ const Post = (() => {
     return out;
   }
 
+  /* The fields: a head (version, language, relationship, gender, likes, hates), both names, message, last question, photo.
+     A ready-made line is stored as its position and a typed one as "=text", which keeps most links short. */
   function toHash(card) {
-    return PREFIX + pack([2, card.lang, card.relation, card.gender, card.from, card.to, card.message, card.ask, card.likes, card.hates].join(SEPARATOR)) + END;
+    const line = (list, text) => { const at = readyLines(card, list).indexOf(text); return at < 0 ? `=${text}` : at; };
+    const head = `3${card.lang[0]}${RELATIONS.indexOf(card.relation)}${card.gender}${card.likes}${card.hates}`;
+    return PREFIX + pack([head, card.from, card.to, line('messages', card.message), line('asks', card.ask), card.photo || ''].join(SEPARATOR)) + END;
+  }
+
+  function readFields(fields) {
+    if (fields[0] === '2') {                                   // links sent before December 24, 2026
+      const [, lang, relation, gender, from, to, message, ask, likes, hates] = fields;
+      return { lang, relation, gender, from, to, message, ask, likes, hates, photo: '' };
+    }
+    const [head, from, to, message, ask, photo] = fields;
+    if (head[0] !== '3') return null;
+    const card = { lang: { a: 'ar', e: 'en' }[head[1]], relation: RELATIONS[head[2]], gender: head[3], from, to, photo };
+    const picks = head.slice(4), line = (list, text) => text[0] === '=' ? text.slice(1) : readyLines(card, list)[text];
+    return { ...card, likes: picks.slice(0, picks.length / 2), hates: picks.slice(picks.length / 2), message: line('messages', message), ask: line('asks', ask) };
   }
 
   // Returns the card, or null when the link is missing, damaged or cut short
   function fromHash(hash) {
     if (!hash.startsWith(PREFIX) || !hash.endsWith(END)) return null;
     try {
-      const fields = unpack(hash.slice(PREFIX.length, -END.length)).split(SEPARATOR);
-      const [version, lang, relation, gender, from, to, message, ask, likes, hates] = fields;
-      if (fields.length !== 10 || version !== '2' || !TEXT[lang] || !RELATIONS.includes(relation) || !['m', 'f'].includes(gender)) return null;
-      const picks = [...likes, ...hates];
-      if (likes.length !== PICKS || hates.length !== PICKS || new Set(picks).size !== picks.length || !picks.every(thing)) return null;
-      const card = {
-        lang, relation, gender, likes, hates,
-        from: clean(from, LIMIT.name), to: clean(to, LIMIT.name),
-        message: clean(message, LIMIT.message), ask: clean(ask, LIMIT.ask),
-      };
-      return card.from && card.to && card.message && card.ask ? card : null;
+      const card = readFields(unpack(hash.slice(PREFIX.length, -END.length)).split(SEPARATOR));
+      if (!TEXT[card.lang] || !RELATIONS.includes(card.relation) || !['m', 'f'].includes(card.gender)) return null;
+      const picks = [...card.likes, ...card.hates];
+      if (!card.likes || card.likes.length !== card.hates.length || picks.length > PICKS * 2 || new Set(picks).size !== picks.length || !picks.every(thing)) return null;
+      if (card.photo && !isPhoto(card.photo)) return null;
+      for (const [name, max] of [['from', 'name'], ['to', 'name'], ['message', 'message'], ['ask', 'ask']]) {
+        card[name] = clean(card[name] ?? '', LIMIT[max]);
+        if (!card[name]) return null;
+      }
+      return card;
     } catch { return null; }
+  }
+
+  // Photos live on the server (api/photo.js), the link only carries their id
+  const PHOTOS = 'api/photo';
+  const isPhoto = id => /^[\w-]{12}$/.test(id);
+  const photoUrl = id => `${PHOTOS}?id=${id}`;
+
+  function toInvite(card, link) {
+    const t = words(card.lang, card.relation), emoji = [...card.likes, ...card.hates].sort().map(id => thing(id).emoji).join(' ');
+    return [...t.invite, ...(card.photo ? [t.invitePhoto] : []), t.inviteEnd]
+      .map(line => fill(line, card.gender, { ...card, link, things: emoji, dare: fill(t.dare, card.gender) })).join('\n');
   }
 
   // A quick-play challenge only carries the score to beat and the language
@@ -303,7 +368,8 @@ const Post = (() => {
     return score ? { score: Number(score), lang } : null;
   }
 
-  const whatsapp = text => `https://wa.me/?text=${encodeURIComponent(text)}`;
+  // Not wa.me: it turns emoji into question marks on the way
+  const whatsapp = text => `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
 
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); return true; } catch { /* older browser or no permission */ }
@@ -314,5 +380,5 @@ const Post = (() => {
     return done;
   }
 
-  return { SUPPORT, TEXT, RELATION_TEXT, RELATIONS, THINGS, PICKS, LIMIT, words, fill, clean, thing, thingId, toHash, fromHash, toChallenge, fromChallenge, whatsapp, copy };
+  return { SUPPORT, TEXT, RELATION_TEXT, RELATIONS, THINGS, PICKS, LIMIT, words, fill, readyLines, clean, thing, thingId, PHOTOS, isPhoto, photoUrl, toHash, fromHash, toInvite, toChallenge, fromChallenge, whatsapp, copy };
 })();

@@ -23,10 +23,10 @@
   const NOTE = { C: 523.25, D: 587.33, E: 659.25, F: 698.46, G: 783.99 };
   const MELODY = ['E', 'E', 'F', 'G', 'G', 'F', 'E', 'D', 'C', 'C', 'D', 'E', 'E', 'D', 'D'];
   const BEATS  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, .5, 2.5];
-  const GOAL = MELODY.length;
+  const GOAL = 17;                     // ornaments and things on a finished tree
 
   // Positions on the tree: [side from -1 to 1, height from 0 (top) to 1 (bottom)]
-  const THING_SLOTS = [[0, .42], [-.34, .68], [.36, .7], [0, .2], [0, .57], [0, .93]];
+  const THING_SLOTS = [[0, .42], [-.34, .68], [.36, .7], [0, .2], [0, .57], [0, .93], [-.86, .95], [.86, .96]];
   const ORNAMENT_SLOTS = [[-.5, .33], [.55, .38], [-.7, .5], [.7, .54], [-.8, .7], [.82, .72], [0, .78], [-.52, .86], [.5, .88]];
   const SLIPPER_SLOTS = [[.32, .5], [-.4, .82], [.15, .3], [-.3, .5], [.6, .8], [.2, .9]];
   const LIVES = 3, BEST = 'penguin-best';
@@ -636,7 +636,7 @@
     no.className = 'btn btn--no'; no.hidden = false; no.style.transform = '';
     $('choices').append(no);
     $('yesBtn').style.removeProperty('--grow');
-    $('finale').hidden = true; $('finale').classList.remove('is-on');
+    $('finale').hidden = true; $('finale').classList.remove('is-on', 'is-answered');
     $('ask').hidden = false; $('after').hidden = true;
     $('starBtn').hidden = true;
     $('over').hidden = true; $('hud').hidden = true; $('garland').hidden = false;
@@ -755,8 +755,8 @@
     }
     if (it.kind === 'thing') { decide(it, true); return; }
     if (ornamentsLeft() <= 0) return;
-    sound.bell(NOTE[MELODY[caught % GOAL]]);
-    const slots = solo ? [...ORNAMENT_SLOTS, ...THING_SLOTS] : ORNAMENT_SLOTS;
+    sound.bell(NOTE[MELODY[caught % MELODY.length]]);
+    const slots = [...ORNAMENT_SLOTS, ...THING_SLOTS.slice(things.length)];
     flying.push({ ...it, from: [it.x, it.y], slot: slots[ornaments() % slots.length], t: 0 });
     caught++; streak++;
     if (solo) { solo.score += hero.cool ? 2 : 1; solo.pace++; showHud(); }
@@ -813,7 +813,7 @@
     if (solo.lives <= 0) endSolo();
   }
 
-  // Fifteen ornaments finish a tree: it lights up, gives a life back, and a bare one takes its place
+  // GOAL ornaments finish a tree: it lights up, gives a life back, and a bare one takes its place
   function fullTree() {
     for (const o of hung) burst(...treePoint(o.slot), 3, 'star');
     hung = []; tree.lit = 1; tree.swayV += .6;
@@ -988,6 +988,7 @@
     phase = 'done';
     $('noBtn').hidden = true;
     $('ask').hidden = true; $('after').hidden = false;
+    $('finale').classList.add('is-answered');
     applyLanguage();
     $('sendReply').focus({ preventScroll: true });
     sound.song(); buzz([30, 30, 30, 30, 80]);
@@ -1016,7 +1017,8 @@
   function showResult() {
     const t = words(), n = percent();
     $('afterText').textContent = tell(n === 100 ? t.scoreAll : n >= 50 ? t.scoreSome : t.scoreLow, { n });
-    $('recap').replaceChildren(...things.map(x => {
+    // Likes in the first row, dislikes in the second
+    $('recap').replaceChildren(...[...things].sort((a, b) => b.liked - a.liked).map(x => {
       const chip = Object.assign(document.createElement('li'), { className: x.right ? 'is-right' : 'is-wrong', textContent: Post.thing(x.id).emoji });
       chip.append(Object.assign(document.createElement('i'), { textContent: x.right ? '✓' : '✗' }));
       chip.setAttribute('aria-label', `${named(x).item}: ${x.liked ? t.liked : t.hated} ${x.right ? '✓' : '✗'}`);
@@ -1027,7 +1029,7 @@
   // Whoever played can make one straight away, with the two names swapped
   function makeOwn() {
     const names = { from: card.to, to: card.from };
-    card = null;
+    card = null; $('photo').hidden = true;
     history.pushState(null, '', location.pathname + location.search);
     reset();
     openSetup({ names });
@@ -1116,6 +1118,7 @@
     $('greeting').textContent = tell(t.greeting);
     $('toName').textContent = card.to;
     $('message').textContent = card.message;
+    $('photo').alt = t.photoAlt;
     $('signature').textContent = card.from;
     $('question').textContent = dodges >= 5 ? t.shattered : card.ask;
     $('yesBtn').textContent = t.yes;
@@ -1703,6 +1706,11 @@
     addEventListener('deviceorientation', e => { tilt = clamp((e.gamma || 0) / 35, -1, 1); });
   }
 
+  // The photo waits, loaded and hidden, for the finale. An expired one simply never shows.
+  if (card?.photo) {
+    $('photo').addEventListener('load', () => { $('photo').hidden = !card; setGroundGoal(); });
+    $('photo').src = Post.photoUrl(card.photo);
+  }
   $('meltBtn').addEventListener('click', () => { sound.unlock(); melt(); });
   $('starBtn').addEventListener('click', lightTree);
   $('yesBtn').addEventListener('click', sayYes);
