@@ -12,10 +12,13 @@ const Setup = (() => {
   const BACK = { who: 'home', likes: 'who', hates: 'likes', link: 'hates', message: 'link' };
   let step = 'home', lang = 'ar', hooks = {};
 
+  const FACES = { love: '❤️', friends: '😂', siblings: '🎮', family: '🏡', any: '✨' };
   $('relationPick').append(...Post.RELATIONS.map(key => {
-    const label = document.createElement('label');
-    label.append(Object.assign(document.createElement('input'), { type: 'radio', name: 'relation', value: key }), document.createElement('span'));
-    label.lastChild.dataset.t = key;
+    const label = document.createElement('label'), face = document.createElement('i'), name = document.createElement('span');
+    const emoji = Object.assign(document.createElement('b'), { textContent: FACES[key], ariaHidden: 'true' });
+    name.dataset.t = key;
+    face.append(emoji, name);
+    label.append(Object.assign(document.createElement('input'), { type: 'radio', name: 'relation', value: key }), face);
     return label;
   }));
   for (const grid of form.querySelectorAll('[data-tiles]')) {
@@ -68,9 +71,9 @@ const Setup = (() => {
 
   /* ---------- Suggestions ---------- */
   const LISTS = { message: 'messages', ask: 'asks' };
-  const listFor = name => Post.readyLines({ lang, relation: value('relation') || 'any', gender: value('gender') }, LISTS[name]);
+  const listFor = name => Post.suggestions({ lang, relation: value('relation') || 'any', gender: value('gender') }, LISTS[name]);
   const isSuggested = name => Object.values(Post.RELATION_TEXT).flatMap(Object.values)
-    .some(r => r[LISTS[name]].some(line => [Post.fill(line, 'm'), Post.fill(line, 'f')].includes(value(name))));
+    .some(r => [...r[LISTS[name]], ...(name === 'message' ? r.newYear : [])].some(line => [Post.fill(line, 'm'), Post.fill(line, 'f')].includes(value(name))));
 
   function suggest(name) {
     const list = listFor(name);

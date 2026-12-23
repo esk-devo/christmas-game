@@ -194,7 +194,7 @@
     return [x + Math.sin(angle) * length + pull.x, Math.cos(angle) * length + pull.y];
   }
 
-  // Low sheets lift the pyramids  // Low sheets lift the pyramids in front of it, and the frost hides it
+  // Low sheets lift the pyramids in front of it, and the frost hides it
   function onOrb(e) {
     const [x, y] = orbAt();
     return phase !== 'frost' && CORD()[1] < ground - H * .15 && Math.hypot(e.clientX - x, e.clientY - y) < Math.max(36, orbArt.r * 1.4);

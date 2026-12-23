@@ -75,7 +75,7 @@ const Post = (() => {
       stepSay: { home: 'نلعب ولا أوصّل رسالة لحد؟', who: 'من مين لمين؟ والباقي عليّا', likes: 'إيه 4 حاجات مفضّلة عندك؟', hates: 'قفلنا! و4 ممنوعات؟', message: 'وأقول إيه في الآخر؟', link: 'الشنطة جاهزة، أطير؟ آه صح، مبطيرش' },
       stepTitle: { home: 'البطريق المرسال', who: 'مين لمين؟', likes: 'المفضّلات', hates: 'الممنوعات', message: 'الرسالة', link: 'اللينك جاهز' },
       fromLabel: 'اسمك', toLabel: 'الرسالة لمين؟',
-      genderLabel: 'بنت ولا ولد؟', girl: 'بنت', boy: 'ولد',
+      genderLabel: 'الرسالة رايحة لبنت ولا ولد؟', girl: 'بنت', boy: 'ولد',
       relationLabel: 'إنتو إيه لبعض؟', love: 'حبايب', friends: 'صحاب', siblings: 'إخوات', family: 'أهل', any: 'حاجة تانية',
       likesHelp: 'دي اللي المفروض تتلقّط وسط اللعب.', hatesHelp: 'دي اللي المفروض نهرب منها. اللي يلقّطها يتجمّد.', errPicks: 'محتاجين 4 حاجات.', picked: '%n من %all',
       suggest: 'اقتراح',
@@ -143,11 +143,11 @@ const Post = (() => {
 
       play: 'Play now', playTarget: 'Accept the challenge', send: 'Message someone', homeTarget: 'You have been challenged: %n points. Shall we?',
       cardSays: 'The penguin will say:', shuffle: 'Something else', customize: 'Write my own',
-      stepSay: { home: 'Shall we play, or do I deliver a message?', who: 'From who, to who? I will do the rest', likes: 'Which 4 things do you love?', hates: 'Locked! And 4 you can’t stand?', message: 'And what do I say at the end?', link: 'Time to fly! Oh, I can’t' },
+      stepSay: { home: 'Shall we play, or do I deliver a message?', who: 'From who, to who?', likes: 'Which 4 things do you love?', hates: 'Locked! And 4 you can’t stand?', message: 'And what do I say at the end?', link: 'Time to fly! Oh, I can’t' },
       stepTitle: { home: 'The postal penguin', who: 'Who is it for?', likes: 'Things you love', hates: 'Things you can’t stand', message: 'The message', link: 'Your link is ready' },
       fromLabel: 'Your name', toLabel: 'Who is it for?',
-      genderLabel: 'Girl or boy?', girl: 'Girl', boy: 'Boy',
-      relationLabel: 'What are you two?', love: 'In love', friends: 'Friends', siblings: 'Siblings', family: 'Family', any: 'Something else',
+      genderLabel: 'Is it for a girl or a boy?', girl: 'Girl', boy: 'Boy',
+      relationLabel: 'What are you two?', love: 'In love', friends: 'Friends', siblings: 'Siblings', family: 'Family', any: 'Other',
       likesHelp: 'These should be caught during the game.', hatesHelp: 'These should be dodged. Catching one freezes the penguin.', errPicks: 'Four things are needed.', picked: '%n of %all',
       suggest: 'Suggest',
       messageLabel: 'Your message', askLabel: 'The last question', askHelp: 'Answered with yes or no, and the No button is slippery.',
@@ -163,37 +163,48 @@ const Post = (() => {
 
   /* What changes with the relationship. To add one: add it here in both languages,
      add its name to TEXT, and append its key to RELATIONS.
-     Links store a ready-made line by its position: add new asks and messages at the end, and never move or edit old ones. */
+     newYearInvite and newYear take the place of invite and lead the messages around New Year, see isNewYear.
+     Links store a ready-made line by its position: add new asks, messages and newYear lines at the end, and never move or edit old ones. */
   const RELATIONS = ['love', 'friends', 'siblings', 'family', 'any'];
   const RELATION_TEXT = {
     ar: {
       love: {
         greeting: 'يا حبيب{ي|تي}',
-        invite: '%to، بعتلك بطريق معاه كلمة مني ❤️\nبس مش هيقولهالك غير لو عارف{|ا}ني بجد 😏',
+        invite: '%to، إنت{|ي} أحلى حاجة بتحصل في يومي ❤️\nفبعتلك بطريق معاه كلمة مني، يمكن يحلّي يومك زي ما بتحلّي يومي 🐧',
+        newYearInvite: '%to، كل سنة وإنت{|ي} طيب{|ة} يا أحلى حاجة في سنتي ❤️\nحبيت أبدأ السنة الجديدة بيك{|ي}، فبعتلك بطريق معاه كلمة مني 🐧',
+        newYear: ['كل سنة وإنت{|ي} معايا. حبيت أبدأ السنة دي بيك{|ي}، عشان أي بداية فيها إنت{|ي} بتكمّل حلو.', 'السنة اللي فاتت كان فيها أيام كتير، بس الحلو فيها كان إنت{|ي}. والجاية هتبقى أحلى عشان إحنا سوا.', 'أمنيتي للسنة الجديدة بسيطة: نفس الضحكة، ونفس الإيد، وإنت{|ي} جنبي.'],
         asks: ['هتفضل{|ي} تحب{|ي}ني السنة الجاية كمان؟', 'نتجوز؟', 'وحشتك؟', 'الخروجة الجاية على مزاجي؟'],
         messages: ['وجودك هو الدفا اللي في أيامي، حتى لو الهرم نفسه تلّج.', 'لو الدنيا كلها تلّجت، كفاية عليا إيدك.', 'كل يوم معاك{|ي} أحلى من اللي قبله، وده مش كلام بطاريق.'],
       },
       friends: {
         greeting: 'يا صاحب{ي|تي}',
-        invite: '%to، فاكر{|ة} نفسك عارف{|ا}ني؟ 😏\nالبطريق ده هيكشفك، واللي يخسر يعزم 🐧',
+        invite: '%to، افتكرتك وضحكت لوحدي 😂\nفبعتلك بطريق يضحّكك، ويشوف إنت{|ي} عارف{|ا}ني بجد ولا لأ 🐧',
+        newYearInvite: '%to، كل سنة وإنت{|ي} طيب{|ة} يا أحلى حاجة طلعت بيها من السنة دي 🎉\nقلت أبدأ الجديدة بضحكة معاك{|ي}، افتح{|ي} وشوف{|ي} بعتلك مين 🐧😂',
+        newYear: ['كل سنة وإنت{|ي} طيب{|ة}. في ناس بتحلّي اليوم، وإنت{|ي} حلّيت{|ي} سنة بحالها.', 'السنة الجديدة عليها ضحك أكتر ومشاكل أقل. وحتى لو المشاكل جت، هنضحك عليها سوا.', 'من أحلى حاجات السنة اللي فاتت إنك كنت{|ي} فيها. متغيب{|ي}ش عن الجاية.'],
         asks: ['هتفضل{|ي} مستحمل{|ا}ني السنة الجاية كمان؟', 'العشا الجاي على حسابك؟', 'أنا رقم واحد في صحابك؟', 'معترف{|ة} إني كنت صح؟'],
         messages: ['الدنيا برد بس صحبتك مدفّياها. ومتتعوّد{|ي}ش على الكلام ده.', 'لو الهرم تلّج ووقع، هتلاقيني جنبك بصوّر وبضحك.', 'شكراً إنك مستحمل{|ة} كل ده. المرتب مش هيزيد.'],
       },
       siblings: {
         greeting: 'يا {أخويا|أختي}',
-        invite: '%to، جبت بطريق يشوف مين فينا فاهم التاني 😂\nلو وقعت{|ي}، الريموت معايا أسبوع 🐧',
+        invite: '%to، مش هقول إنك وحشت{|ي}ني عشان متتغرّ{|ي}ش 😂\nبس بعتلك بطريق معاه كلمة حلوة، ودي مش بتحصل كل يوم 🐧',
+        newYearInvite: '%to، كل سنة وإنت{|ي} طيب{|ة} ومنوّر{|ة} حياتي، حتى وإنت{|ي} واخد{|ة} الشاحن 😂\nالسنة الجديدة هتبقى أحلى وإحنا سوا، وبعتلك بطريق يقولهالك بنفسه 🐧',
+        newYear: ['كل سنة وإنت{|ي} طيب{|ة}. كبرنا سنة ولسه بنتخانق على نفس الحاجات، وده أحلى ما فيها.', 'السنة دي هتبقى أحلى وإنت{|ي} معايا. بس الشاحن يفضل معايا أنا.', 'كل سنة بتعدّي بتأكدلي إن أحلى هدية جت البيت كانت إنت{|ي}. متقول{|ي}ش لحد إني قلت كده.'],
         asks: ['هتبطّل{|ي} تاخد{|ي} حاجتي؟', 'الريموت معايا النهارده؟', 'ماما بتحبني أكتر؟', 'هتعمل{|ي}لي شاي؟'],
         messages: ['بنتخانق كل يوم، بس محدش غيري يزعّلك.', 'لو الهرم تلّج، هقول لماما إن إنت{|ي} السبب.', 'شكراً إنك موجود{|ة}. بس رجّع{|ي} الشاحن.'],
       },
       family: {
         greeting: 'يا غالي{|ة}',
-        invite: '%to، بعتلك بطريق مخصوص يسلّم عليك{|ي} ❤️\nمعاه رسالة مني، بس هيسألك الأول أنا بحب إيه 🐧',
+        invite: '%to، حبيت أقولك إن وجودك بيطمّني ❤️\nفبعتلك بطريق مخصوص يسلّم عليك{|ي} ومعاه رسالة مني 🐧',
+        newYearInvite: '%to، كل سنة وإنت{|ي} طيب{|ة} ومنوّر{|ة} الدنيا علينا ❤️\nمفيش بداية سنة أحلى من لمّتنا، وده بطريق جاي يعيّد عليك{|ي} مني 🐧',
+        newYear: ['كل سنة وإنت{|ي} طيب{|ة} ومنوّر{|ة} بيتنا. السنة بتبدأ بجد لما أسمع صوتك.', 'أحلى أمنية للسنة الجديدة: نفضل ملمومين حوالين بعض، وإنت{|ي} بخير.', 'كل حاجة حلوة وصلتلها السنة دي كان وراها دعوة منك. ربنا يخلّيك{|ي} لينا.'],
         asks: ['هتفضل{|ي} تدعيلي؟', 'هناكل محشي الجمعة الجاية؟', 'وحشتك؟', 'أنا رقم واحد عندك؟'],
         messages: ['البيت دفا عشان إنت{|ي} فيه، حتى لو الهرم نفسه تلّج.', 'شكراً على كل مرة قلت{|ي}لي فيها «البس تقيل».', 'مهما الدنيا بردت، لمّتنا بتدفّيها.'],
       },
       any: {
         greeting: 'العزيز{|ة}',
-        invite: '%to، في بطريق واقف ورا شباكك ومعاه رسالة مني 🐧\nومش ناوي يمشي غير لما تفتح{|ي}له 😅',
+        invite: '%to، كنت{|ي} في بالي وقلت أحلّي يومك ✨\nفي بطريق واقف ورا شباكك ومعاه رسالة مني 🐧',
+        newYearInvite: '%to، كل سنة وإنت{|ي} طيب{|ة} ✨\nوجودك حلّى سنتي، فبعتلك بطريق معاه حاجة تفرّحك 🐧',
+        newYear: ['كل سنة وإنت{|ي} طيب{|ة}. يا رب السنة دي تجيبلك حاجات حلوة على قد قلبك.', 'حبيت أبدأ السنة بكلمة حلوة لحد يستاهلها، فأول حد جه في بالي إنت{|ي}.', 'في ناس بتحلّي اليوم من غير ما تاخد بالها. إنت{|ي} منهم، وعشان كده السنة دي هتبقى أحلى.'],
         asks: ['نتقابل قريب؟', 'القهوة الجاية على حسابك؟', 'الهدية وصلت لقلبك؟', 'البطريق شاطر؟'],
         messages: ['الدنيا برد، فقلت أبعت بطريق يطمّن عليك{|ي}.', 'كلمة صغيرة من ورا الشباك: وجودك فارق.', 'لو الهرم نفسه تلّج، برضه هفتكرك.'],
       },
@@ -201,31 +212,41 @@ const Post = (() => {
     en: {
       love: {
         greeting: 'My love,',
-        invite: '%to, I sent you a penguin with a few words from me ❤️\nIt only talks if you really know me 😏',
+        invite: '%to, you are the best part of my day ❤️\nSo I sent you a penguin with a few words from me, to make yours better too 🐧',
+        newYearInvite: '%to, happy new year to the best thing in mine ❤️\nI wanted to start this one with you, so I sent a penguin with a few words 🐧',
+        newYear: ['Happy new year. I wanted to start this one with you, because anything that starts with you ends well.', 'Last year had a lot of days, and you were the good part of them. The next one will be even better, because we are in it together.', 'My new year wish is simple: the same laugh, the same hand, and you next to me.'],
         asks: ['Will you still love me next year too?', 'Marry me?', 'Did you miss me?', 'Do I pick our next date?'],
         messages: ['You are the warm part of my days, even if the pyramids themselves freeze over.', 'If the whole world froze, your hand would be enough.', 'Every day with you beats the one before, and that is not just penguin talk.'],
       },
       friends: {
         greeting: 'My friend,',
-        invite: '%to, think you know me? 😏\nThis penguin will find out, and the loser buys dinner 🐧',
+        invite: '%to, I thought of you and laughed out loud 😂\nSo here is a penguin to make you laugh too, and to see if you really know me 🐧',
+        newYearInvite: '%to, happy new year to the best thing I got out of this one 🎉\nI want to start the next one laughing with you, so open up and see who I sent 🐧😂',
+        newYear: ['Happy new year. Some people make your day, and you made my whole year.', 'More laughs and less trouble this year. And if trouble shows up anyway, we will laugh at it together.', 'One of the best things about last year is that you were in it. Do not miss the next one.'],
         asks: ['Will you still put up with me next year?', 'Is the next dinner on you?', 'Am I your best friend?', 'Do you admit I was right?'],
         messages: ['It is cold out, but you make it warmer. Do not get used to me saying that.', 'If the pyramids freeze and fall over, I will be next to you, filming and laughing.', 'Thank you for putting up with all this. There is no raise coming.'],
       },
       siblings: {
         greeting: 'Dear {brother|sister},',
-        invite: '%to, I got a penguin to settle which of us knows the other better 😂\nOne mistake and the remote is mine for a week 🐧',
+        invite: '%to, I will not say I missed you, it would go to your head 😂\nBut here is a penguin with something nice to say, and that does not happen every day 🐧',
+        newYearInvite: '%to, happy new year, you make my life brighter, even with my charger in your hand 😂\nThis year will be better with us in it, and I sent a penguin to tell you himself 🐧',
+        newYear: ['Happy new year. We are a year older and still fighting over the same things, and that is the best part.', 'This year will be better with you in it. The charger stays with me, though.', 'Every year I am more sure that you are the best present this house ever got. Do not tell anyone I said that.'],
         asks: ['Will you stop taking my things?', 'Do I get the remote today?', 'Am I mum’s favourite?', 'Will you make me tea?'],
         messages: ['We fight every day, but nobody else gets to upset you.', 'If the pyramids freeze, I am telling mum it was you.', 'Thank you for being here. Now give my charger back.'],
       },
       family: {
         greeting: 'My dear,',
-        invite: '%to, I sent a penguin just to say hello to you ❤️\nIt has a message from me, but first it wants to know what I like 🐧',
+        invite: '%to, I just wanted to say that having you around keeps me calm ❤️\nSo I sent a penguin to say hello, with a message from me 🐧',
+        newYearInvite: '%to, happy new year, you light up our home ❤️\nNo year starts better than with all of us together, so here is a penguin with my wishes 🐧',
+        newYear: ['Happy new year to the light of our home. The year only really starts when I hear your voice.', 'My best wish for the new year: all of us around each other, and you well.', 'Every good thing I reached this year had one of your prayers behind it. I am lucky to have you.'],
         asks: ['Will you keep me in your prayers?', 'Are we eating together on Friday?', 'Did you miss me?', 'Am I your favourite?'],
         messages: ['Home is warm because you are in it, even if the pyramids freeze.', 'Thank you for every time you told me to dress warm.', 'However cold it gets, being together warms it up.'],
       },
       any: {
         greeting: 'Dear',
-        invite: '%to, there is a penguin at your window with a message from me 🐧\nIt is not leaving until you open 😅',
+        invite: '%to, you were on my mind, so I wanted to brighten your day ✨\nThere is a penguin at your window with a message from me 🐧',
+        newYearInvite: '%to, happy new year ✨\nYou made mine nicer, so I sent a penguin with something to make you smile 🐧',
+        newYear: ['Happy new year. May it bring you good things as big as your heart.', 'I wanted to start the year with a kind word for someone who deserves it, and you came to mind first.', 'Some people brighten the day without noticing. You are one of them, and that is why this year will be a good one.'],
         asks: ['Shall we meet soon?', 'Is the next coffee on you?', 'Did this make you smile?', 'Did the penguin do well?'],
         messages: ['It is cold out, so I sent a penguin to check on you.', 'A small word from behind the window: you matter.', 'Even if the pyramids freeze, I will still think of you.'],
       },
@@ -258,8 +279,14 @@ const Post = (() => {
     .replace(/\{([^|{}]*)\|([^|{}]*)\}/g, (_, m, f) => gender === 'f' ? f : m)
     .replace(/%(\w+)/g, (_, key) => values[key] ?? '');
 
-  // The ready-made lines of a relationship, for example readyLines(card, 'asks')
+  // December 15 to January 15
+  const isNewYear = (day = new Date()) => (day.getMonth() === 11 && day.getDate() >= 15) || (day.getMonth() === 0 && day.getDate() <= 15);
+
+  // The ready-made lines of a relationship: 'asks', 'messages' or 'newYear'
   const readyLines = ({ lang, relation, gender }, list) => RELATION_TEXT[lang][relation][list].map(line => fill(line, gender));
+
+  // What to offer today
+  const suggestions = (card, list) => [...(list === 'messages' && isNewYear() ? readyLines(card, 'newYear') : []), ...readyLines(card, list)];
 
   /* =====================================================================
      The card travels inside the link, after the #, so it never reaches a server
@@ -293,11 +320,12 @@ const Post = (() => {
   }
 
   /* The fields: a head (version, language, relationship, gender, likes, hates), both names, message, last question.
-     A ready-made line is stored as its position and a typed one as "=text", which keeps most links short. */
+     A ready-made line is stored as its position ("n" before a new year one) and a typed one as "=text", which keeps most links short. */
   function toHash(card) {
     const line = (list, text) => { const at = readyLines(card, list).indexOf(text); return at < 0 ? `=${text}` : at; };
+    const newYear = readyLines(card, 'newYear').indexOf(card.message);
     const head = `3${card.lang[0]}${RELATIONS.indexOf(card.relation)}${card.gender}${card.likes}${card.hates}`;
-    return PREFIX + pack([head, card.from, card.to, line('messages', card.message), line('asks', card.ask)].join(SEPARATOR)) + END;
+    return PREFIX + pack([head, card.from, card.to, newYear < 0 ? line('messages', card.message) : `n${newYear}`, line('asks', card.ask)].join(SEPARATOR)) + END;
   }
 
   function readFields(fields) {
@@ -309,7 +337,7 @@ const Post = (() => {
     if (head[0] !== '3') return null;
     const card = { lang: { a: 'ar', e: 'en' }[head[1]], relation: RELATIONS[head[2]], gender: head[3], from, to };
     const picks = head.slice(4), line = (list, text) => text[0] === '=' ? text.slice(1) : readyLines(card, list)[text];
-    return { ...card, likes: picks.slice(0, picks.length / 2), hates: picks.slice(picks.length / 2), message: line('messages', message), ask: line('asks', ask) };
+    return { ...card, likes: picks.slice(0, picks.length / 2), hates: picks.slice(picks.length / 2), message: message[0] === 'n' ? line('newYear', message.slice(1)) : line('messages', message), ask: line('asks', ask) };
   }
 
   // Returns the card, or null when the link is missing, damaged or cut short
@@ -329,7 +357,10 @@ const Post = (() => {
   }
 
   // The WhatsApp message: two lines in the sender's own voice, then the link
-  const toInvite = (card, link) => `${fill(RELATION_TEXT[card.lang][card.relation].invite, card.gender, card)}\n\n${link}`;
+  function toInvite(card, link) {
+    const { invite, newYearInvite } = RELATION_TEXT[card.lang][card.relation];
+    return `${fill(isNewYear() ? newYearInvite : invite, card.gender, card)}\n\n${link}`;
+  }
 
   // A quick-play challenge only carries the score to beat and the language
   const toChallenge = (score, lang) => `#c=${score}-${lang}`;
@@ -350,5 +381,5 @@ const Post = (() => {
     return done;
   }
 
-  return { SUPPORT, TEXT, RELATION_TEXT, RELATIONS, THINGS, PICKS, LIMIT, words, fill, readyLines, clean, thing, thingId, toHash, fromHash, toInvite, toChallenge, fromChallenge, whatsapp, copy };
+  return { SUPPORT, TEXT, RELATION_TEXT, RELATIONS, THINGS, PICKS, LIMIT, words, fill, readyLines, suggestions, clean, thing, thingId, toHash, fromHash, toInvite, toChallenge, fromChallenge, whatsapp, copy };
 })();

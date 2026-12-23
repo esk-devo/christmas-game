@@ -10,12 +10,12 @@
   --slide: cubic-bezier(.12, .8, .2, 1);
   /* Colours of what is written on the ground */
   --text: var(--ink); --title: var(--berry); --muted: #46507d; --alert: var(--berry);
-  --field: #fff; --line: var(--ice); --chosen: var(--dusk);
+  --field: #fff; --line: var(--ice);
   color-scheme: light;
 }
 [data-mode="dark"] {
   --text: #f1f5ff; --title: #ffc96b; --muted: #cdd6f2; --alert: #ffb3bd;
-  --field: rgb(8 12 38 / .5); --line: rgb(190 208 245 / .5); --chosen: #5f7bdc;
+  --field: rgb(14 19 54 / .78); --line: rgb(190 208 245 / .5);
   color-scheme: dark;
 }
 
@@ -202,6 +202,32 @@ button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
 }
 .setup textarea { display: block; resize: none; line-height: 1.5; touch-action: pan-y; }
 .setup input[type="text"]:focus, .setup textarea:focus { outline: none; border-color: var(--lamp); }
+/* One choice out of a few: who it is for, and what the two are to each other */
+.pick { display: grid; gap: 8px; min-width: 0; margin-top: 14px; padding: 0; border: 0; }
+.pick legend { margin-bottom: 5px; padding: 0; font-size: 15px; font-weight: 700; }
+.pick label { position: relative; display: grid; min-width: 0; cursor: pointer; touch-action: manipulation; }
+.pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pick i {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 6px 4px;
+  border: 2px solid var(--line); border-radius: 14px; background: var(--field);
+  font-size: 16px; font-style: normal; font-weight: 700; line-height: 1.2; text-align: center;
+  transition: background .15s, border-color .15s;
+}
+.pick b { font-size: 24px; font-weight: 400; line-height: 1.2; }
+.pick input:checked + i { background: var(--lamp); border-color: var(--lamp); color: var(--ink); }
+.pick input:focus-visible + i { outline: 3px solid var(--text); outline-offset: 2px; }
+@media (hover: hover) { .pick label:hover i { border-color: var(--lamp); } }
+#genderPick { grid-template-columns: 1fr 1fr; }
+#relationPick { grid-template-columns: repeat(5, minmax(min-content, 1fr)); }
+#relationPick i { flex-direction: column; gap: 2px; min-height: 72px; font-size: clamp(12.5px, 3.6vw, 15px); }
+@media (max-height: 700px) {                    /* short phones: leave the penguin room above the title */
+  .pick { margin-top: 8px; }
+  .pick legend { margin-bottom: 3px; }
+  .pick i { min-height: 44px; }
+  #relationPick i { min-height: 62px; }
+  .setup .error { min-height: 20px; margin-top: 4px; }
+}
 .suggest { min-height: 32px; padding: 2px 12px; border-radius: 10px; background: var(--ink); color: var(--frost); font-size: 14px; font-weight: 500; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; margin-top: 8px; }
 .tile {
