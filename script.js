@@ -26,8 +26,8 @@
   const GOAL = MELODY.length;
 
   // Positions on the tree: [side from -1 to 1, height from 0 (top) to 1 (bottom)]
-  const LETTER_SLOTS = [[0, .42], [-.34, .68], [.36, .7]];
-  const ORNAMENT_SLOTS = [[.05, .2], [-.5, .33], [.55, .38], [-.7, .5], [.7, .54], [0, .57], [-.8, .7], [.82, .72], [0, .78], [-.52, .86], [.5, .88], [0, .95]];
+  const THING_SLOTS = [[0, .42], [-.34, .68], [.36, .7], [0, .2], [0, .57], [0, .93]];
+  const ORNAMENT_SLOTS = [[-.5, .33], [.55, .38], [-.7, .5], [.7, .54], [-.8, .7], [.82, .72], [0, .78], [-.52, .86], [.5, .88]];
   const SLIPPER_SLOTS = [[.32, .5], [-.4, .82], [.15, .3], [-.3, .5], [.6, .8], [.2, .9]];
   const LIVES = 3, BEST = 'penguin-best';
   const STREAK = 5;                                 // catches in a row that earn the sunglasses
@@ -37,6 +37,10 @@
   const TAU = Math.PI * 2;
   const $ = id => document.getElementById(id);
   const rand = (a, b) => a + Math.random() * (b - a);
+  const shuffled = list => {
+    for (let i = list.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [list[i], list[k]] = [list[k], list[i]]; }
+    return list;
+  };
   const pick = list => list[Math.floor(Math.random() * list.length)];
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -54,13 +58,19 @@
   let time = 0, wind = 0, tilt = 0;
   let ground = 0, groundGoal = 0;      // y of the snow line
   let skyArt, landArt, treeArt, crystalArt;
-  let world = WORLDS[0], leaving = null;     // leaving: the scenery being faded out, { world, sky, land, left }
+  // Day or night: the player's last choice, otherwise whatever their device uses
+  const MODE = 'penguin-mode', prefersDark = matchMedia('(prefers-color-scheme: dark)');
+  const savedMode = () => { try { return localStorage.getItem(MODE); } catch { return null; } };
+  let mode = savedMode() || (prefersDark.matches ? 'dark' : 'light');
+  const lookOf = w => ({ ...w, ...w[mode] });
+  let world = WORLDS[0], view = lookOf(world);
+  let leaving = null;                        // the scenery being faded out: { ground, sky, land, left }
   let flash = 0, nextFlash = 4;              // lightning
   let tree, hero, mate, star;
   let snow = [], items = [], flying = [], hung = [], bits = [], drips = [];
   let caught = 0, spawnIn = 0, spawned = 0, lastX = 0, slippers = 0, dodges = 0;
-  let asked = 0, streak = 0, answers = [], quiz = null;
-  // answers: true or false for a question with a right answer, a name for a "which of us" question
+  let streak = 0, things = [];         // things: what the sender likes or not, in falling order: { id, liked, right }
+  let decided = 0;                     // how many of them were caught or dodged so far
   let solo = null;                     // quick play: { score, lives, pace }
   let wiped = new Set(), wipeCols = 12, wipeRows = 12;
   let bubbleTimer = 0, clearing = false;     // clearing: empty the sky after this frame
@@ -157,11 +167,19 @@
     treeArt = paintTree(clamp(Math.min(H * .62, W * 1.04) * dpr, 300, 1300));
   }
 
-  function enterWorld(next) {
-    if (next === world) return;
-    leaving = { world, sky: skyArt, land: landArt, left: 1 };
-    world = next;
+  // Fades from the scenery on screen to another world, or to the other look of the same one
+  function changeScenery(nextWorld, nextMode) {
+    leaving = { ground: view.ground, sky: skyArt, land: landArt, left: 1 };
+    world = nextWorld; mode = nextMode;
+    view = lookOf(world);
     paintWorld();
+    showMode();
+  }
+
+  function showMode() {
+    document.documentElement.dataset.mode = mode;
+    $('modeBtn').setAttribute('aria-pressed', mode === 'dark');
+    document.querySelector('meta[name="theme-color"]').content = view.sky[0];
   }
 
   function paintSky() {
@@ -170,20 +188,20 @@
     const horizon = H * HORIZON;
 
     const sky = g.createLinearGradient(0, 0, 0, horizon);
-    [0, .45, .78, 1].forEach((at, i) => sky.addColorStop(at, world.sky[i]));
+    [0, .45, .78, 1].forEach((at, i) => sky.addColorStop(at, view.sky[i]));
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
 
-    for (let i = 0; i < W * H / 5200 * world.stars; i++) {
+    for (let i = 0; i < W * H / 5200 * view.stars; i++) {
       const y = Math.random() ** 1.6 * horizon * .7;
       g.fillStyle = `rgb(255 255 255 / ${rand(.25, .9) * (1 - y / horizon)})`;
       g.beginPath(); g.arc(rand(0, W), y, rand(.5, 1.5), 0, TAU); g.fill();
     }
 
-    if (world.aurora) paintAurora(g, horizon);
-    if (world.clouds) paintClouds(g);
-    if (world.light === 'sun') paintSun(g);
-    if (world.light === 'earth') paintEarth(g);
-    if (world.light !== 'moon') return c;
+    if (view.aurora) paintAurora(g, horizon);
+    if (view.clouds) paintClouds(g);
+    if (view.orb === 'sun') paintSun(g);
+    if (view.orb === 'earth') paintEarth(g);
+    if (view.orb !== 'moon') return c;
 
     // Crescent moon
     const mr = 25 * unit, mx = W * .16 + 8, my = H * .17;
@@ -198,8 +216,8 @@
 
   // Curtains of light: thin vertical strokes that follow a wave
   function paintAurora(g, horizon) {
-    g.save(); g.globalCompositeOperation = 'screen';
-    world.aurora.forEach((color, k) => {
+    g.save(); if (mode === 'dark') g.globalCompositeOperation = 'screen';
+    view.aurora.forEach((color, k) => {
       const base = horizon * (.42 + k * .13), shift = rand(0, TAU);
       for (let x = -4; x < W + 4; x += 3) {
         const y = base + Math.sin(x / W * 5 + shift) * H * .06 + Math.sin(x / W * 13 + shift * 2) * H * .02;
@@ -213,7 +231,7 @@
   }
 
   function paintClouds(g) {
-    g.fillStyle = world.clouds;
+    g.fillStyle = view.clouds;
     for (let i = 0; i < 16; i++) {
       const x = rand(-.1, 1.1) * W, y = rand(-.02, .24) * H, r = rand(34, 74) * unit;
       g.globalAlpha = rand(.35, .75);
@@ -252,7 +270,7 @@
   function paintSea(g, horizon) {
     const top = H * .6;
     const sea = g.createLinearGradient(0, top, 0, H * .86);
-    sea.addColorStop(0, '#2b5a6c'); sea.addColorStop(1, '#4a9aa6');
+    sea.addColorStop(0, view.sea[0]); sea.addColorStop(1, view.sea[1]);
     g.fillStyle = sea; g.fillRect(0, top, W, H - top);
 
     const s = Math.min(W, 700) / 390, x = W * .5 - 150 * s, y = top + 10 * s;
@@ -309,19 +327,19 @@
         });
         g.fill();
       };
-      if (!world.caps) return;
-      cap(cx - w / 2, world.caps[0], [.3, .25, .33, .24, .34, .27, .32]);
-      cap(cx + w / 2, world.caps[1], [.26, .32, .24, .34, .26, .33, .29]);
+      if (!view.caps) return;
+      cap(cx - w / 2, view.caps[0], [.3, .25, .33, .24, .34, .27, .32]);
+      cap(cx + w / 2, view.caps[1], [.26, .32, .24, .34, .26, .33, .29]);
     };
-    if (world.land === 'sea') paintSea(g, horizon);
+    if (view.land === 'sea') paintSea(g, horizon);
     else {
-      pyramid(W / 2 + base * .43, base * .4, ...world.pyramids);
-      pyramid(W / 2 - base * .36, base * .6, ...world.pyramids);
-      pyramid(W / 2 + base * .22, base * .22, ...world.pyramids);
+      pyramid(W / 2 + base * .43, base * .4, ...view.pyramids);
+      pyramid(W / 2 - base * .36, base * .6, ...view.pyramids);
+      pyramid(W / 2 + base * .22, base * .22, ...view.pyramids);
     }
 
     // Rolling snow, sand or waves behind the tree
-    [[world.hills[0], .75, 12, 1.5, .4], [world.hills[1], .79, 14, 1.1, 2.4]].forEach(([color, at, amp, freq, shift]) => {
+    [[view.hills[0], .75, 12, 1.5, .4], [view.hills[1], .79, 14, 1.1, 2.4]].forEach(([color, at, amp, freq, shift]) => {
       g.fillStyle = color; g.beginPath(); g.moveTo(0, H);
       for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, H * at + Math.sin(x / W * Math.PI * 2 * freq + shift) * amp * unit);
       g.lineTo(W, H); g.fill();
@@ -330,22 +348,22 @@
     // Palm trees that did not expect the weather
     const palm = (x, y, s) => {
       g.save(); g.translate(x, y); g.scale(s, s); g.lineCap = 'round';
-      g.strokeStyle = world.palms[0]; g.lineWidth = 5;
+      g.strokeStyle = view.palms[0]; g.lineWidth = 5;
       g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-5, -34, 3, -66); g.stroke();
       for (let i = 0; i < 9; i++) {
         const a = Math.PI + i / 8 * Math.PI, dx = Math.cos(a) * 31, dy = Math.sin(a) * 15;
-        g.strokeStyle = world.palms[1]; g.lineWidth = 4;
+        g.strokeStyle = view.palms[1]; g.lineWidth = 4;
         g.beginPath(); g.moveTo(3, -66); g.quadraticCurveTo(3 + dx * .6, -74 + dy * 1.5, 3 + dx, -55 + dy * .5); g.stroke();
-        g.strokeStyle = world.palms[2]; g.lineWidth = 2.4;
+        g.strokeStyle = view.palms[2]; g.lineWidth = 2.4;
         g.beginPath(); g.moveTo(3 + dx * .12, -69 + dy * .3); g.quadraticCurveTo(3 + dx * .55, -76 + dy * 1.4, 3 + dx * .8, -63 + dy * .8); g.stroke();
       }
       g.restore();
     };
-    if (world.craters) {
+    if (view.craters) {
       g.fillStyle = 'rgb(40 30 80 / .28)';
       for (let i = 0; i < 12; i++) { const r = rand(6, 20) * unit; g.beginPath(); g.ellipse(rand(0, W), H * rand(.79, .85), r, r * .3, 0, 0, TAU); g.fill(); }
     }
-    if (!world.palms) return c;
+    if (!view.palms) return c;
     palm(W / 2 - base * .44, H * .775, .8 * unit);
     palm(W / 2 - base * .36, H * .79, 1.05 * unit);
     palm(W / 2 + base * .42, H * .785, .95 * unit);
@@ -391,7 +409,7 @@
       g.save();
       g.shadowColor = 'rgb(3 28 34 / .55)'; g.shadowBlur = h * .02; g.shadowOffsetY = h * .012;
       const fill = g.createLinearGradient(0, top, 0, bottom + h * .04);
-      fill.addColorStop(0, world.tree[0]); fill.addColorStop(1, world.tree[1]);
+      fill.addColorStop(0, view.tree[0]); fill.addColorStop(1, view.tree[1]);
       g.fillStyle = fill; g.fill(shape);
       g.restore();
 
@@ -401,13 +419,13 @@
       for (let n = 0; n < 90 + i * 60; n++) {
         const x = rand(cx - wide, cx + wide), y = rand(top, bottom + h * .05);
         const lean = (x - cx) / wide, len = h * rand(.014, .03);
-        g.strokeStyle = pick(world === WORLDS[0] ? ['rgb(8 56 54 / .6)', 'rgb(66 158 122 / .55)', 'rgb(120 198 150 / .35)'] : [`${world.tree[0]}99`, `${world.tree[1]}99`, `${world.tree[2]}55`]);
+        g.strokeStyle = pick(world === WORLDS[0] && mode === 'light' ? ['rgb(8 56 54 / .6)', 'rgb(66 158 122 / .55)', 'rgb(120 198 150 / .35)'] : [`${view.tree[0]}99`, `${view.tree[1]}99`, `${view.tree[2]}55`]);
         g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean * len * 1.2, y + len); g.stroke();
       }
       g.restore();
 
       // Snow resting on the branch tips
-      g.strokeStyle = world.tree[2];
+      g.strokeStyle = view.tree[2];
       for (let k = 1; k <= lobes; k++) {
         const [ax, ay] = edge[k - 1], [bx, by] = edge[k];
         const a = rand(.14, .3), b = rand(.68, .88);
@@ -451,8 +469,8 @@
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, W, H);
     const glass = g.createRadialGradient(W / 2, H * .5, 0, W / 2, H * .5, Math.hypot(W, H) / 2);
-    glass.addColorStop(0, 'rgb(203 224 242 / .93)');
-    glass.addColorStop(1, 'rgb(233 244 252 / .99)');
+    glass.addColorStop(0, mode === 'dark' ? 'rgb(120 146 200 / .94)' : 'rgb(214 231 246 / .95)');
+    glass.addColorStop(1, mode === 'dark' ? 'rgb(150 174 218 / .99)' : 'rgb(236 246 253 / .99)');
     g.fillStyle = glass; g.fillRect(0, 0, W, H);
 
     g.lineCap = 'round';
@@ -543,9 +561,10 @@
      ===================================================================== */
   function reset(first = card ? 'frost' : 'setup') {
     phase = first;
-    caught = 0; spawned = 0; slippers = 0; dodges = 0; asked = 0; streak = 0; answers = []; quiz = null; solo = null;
+    caught = 0; spawned = 0; slippers = 0; dodges = 0; decided = 0; streak = 0; solo = null;
+    things = card ? shuffled([...[...card.likes].map(id => ({ id, liked: true })), ...[...card.hates].map(id => ({ id, liked: false }))]) : [];
     leaving = null; flash = 0;
-    if (world !== WORLDS[0]) { world = WORLDS[0]; paintWorld(); }
+    if (world !== WORLDS[0]) { world = WORLDS[0]; view = lookOf(world); paintWorld(); showMode(); }
     items = []; flying = []; hung = []; bits = [];
     tree = { h: 0, sway: 0, swayV: 0, lit: 0 };
     hero = { x: W / 2, goal: W / 2, vx: 0, lean: 0, hop: 0, close: card ? 1 : 0, frozen: 0, cracks: 0, shake: 0, crate: 0, slide: 0, cool: 0, mail: 1, scarf: COLOR.berry };
@@ -559,7 +578,7 @@
     $('finale').hidden = true; $('finale').classList.remove('is-on');
     $('ask').hidden = false; $('after').hidden = true;
     $('starBtn').hidden = true;
-    $('quiz').hidden = true; $('over').hidden = true; $('hud').hidden = true; $('garland').hidden = false;
+    $('over').hidden = true; $('hud').hidden = true; $('garland').hidden = false;
     $('setup').hidden = phase !== 'setup';
     $('intro').hidden = !card; $('intro').classList.remove('is-leaving');
     $('garland').classList.remove('is-on');
@@ -571,22 +590,25 @@
     else hero.x = hero.goal = phase === 'setup' ? sceneryLeft(groundGoal) : W / 2;
   }
 
-  // Questions are spread evenly over the tree, each one inside a letter
-  const letterDue = () => !solo && asked < card.questions.length && caught >= Math.round((asked + 1) * GOAL / (card.questions.length + 1));
-  const ornamentsLeft = () => solo ? Infinity : GOAL - card.questions.length - (caught - asked);
+  // The things to judge are spread between the ornaments, one at a time
+  const ornaments = () => caught - decided;
+  const ornamentsLeft = () => solo ? Infinity : GOAL - things.length - ornaments();
+  const thingDue = () => decided < things.length && ornaments() >= Math.round((decided + 1) * (GOAL - things.length) / (things.length + 1));
 
   function spawn() {
     const [left, right] = playZone();
-    const letterFalling = items.some(it => it.kind === 'letter');
+    const falling = items.find(it => it.kind === 'thing');
+    if (falling && falling.y > H * .22) return;          // leave room to decide
     let kind = 'good';
     const roll = Math.random();
-    if (letterDue() && !letterFalling && !hero.frozen) kind = 'letter';
+    if (thingDue() && !falling && !hero.frozen) kind = 'thing';
     else if (ornamentsLeft() <= 0) return;
     else if (spawned === 3) kind = 'slipper';            // guarantee the joke early
-    else if (spawned > 4 && roll < (solo ? .12 : .2)) kind = 'icicle';
+    else if (spawned > 4 && !falling && roll < (solo ? .12 : .2)) kind = 'icicle';
     else if (spawned > 4 && roll < (solo ? .12 + Math.min(.26, .14 + caught * .002) : .35)) kind = 'slipper';
     spawned++;
-    if (kind === 'letter') say('letter', 1800);
+    const next = kind === 'thing' ? things[decided] : null;
+    if (next) { if (decided < 2) say('thingHow', 3200); else say('thing', 2600, undefined, named(next)); }
 
     const reach = (right - left) * .55;
     let x = clamp(rand(lastX - reach, lastX + reach), left, right);
@@ -594,11 +616,13 @@
     else lastX = x;
 
     items.push({
-      kind, x, y: kind === 'icicle' ? 0 : -40, r: (kind === 'letter' ? 21 : 17) * unit, look: kind === 'letter' ? { shape: 'letter' } : makeLook(),
-      vy: H * (kind === 'letter' ? .24 : solo ? Math.min(1.3, .34 + solo.pace * .0075) * rand(.92, 1.1) : lerp(.27, .4, caught / GOAL) * rand(.9, 1.12)), wait: kind === 'icicle' ? .8 : 0,
+      kind, x, y: kind === 'icicle' ? 0 : -40, r: (next ? 27 : 17) * unit, look: next ? { shape: 'thing', id: next.id } : makeLook(),
+      vy: H * (next ? .23 : solo ? Math.min(1.3, .34 + solo.pace * .0075) * rand(.92, 1.1) : lerp(.27, .4, caught / GOAL) * rand(.9, 1.12)), wait: kind === 'icicle' ? .8 : 0,
       spin: rand(-.4, .4), phase: rand(0, TAU),
     });
   }
+
+  const named = thing => ({ item: Post.thing(thing.id)[lang] });
 
   // Hearts are for couples, everyone else gets stars
   const treat = () => card?.relation === 'love' ? 'heart' : 'star';
@@ -613,7 +637,6 @@
   const crateY = () => heroY() - 113 * heroSize();
 
   function updatePlay(dt) {
-    if (quiz) return;                                    // the world waits while a question is open
     if (phase === 'play') {
       spawnIn -= dt;
       if (spawnIn <= 0 && (solo || caught < GOAL)) { spawn(); spawnIn = solo ? Math.max(.24, .78 - solo.pace * .0075) : lerp(.8, .5, caught / GOAL); }
@@ -621,13 +644,14 @@
     const size = heroSize(), top = crateY();
     items = items.filter(it => {
       if (it.wait > 0) { it.wait -= dt; return true; }
+      if (it.kind === 'thing' && hero.frozen) return true;    // it waits: a frozen penguin cannot choose
       if (it.kind === 'icicle') it.vy += H * .9 * dt;
       const before = it.y;
       it.y += it.vy * dt;
       it.phase += dt * 2.4;
       if (it.kind !== 'icicle') {
-        it.x += (Math.sin(it.phase) * world.sway + Math.sin(time * .8) * world.push) * unit * dt;
-        if (solo) it.x = clamp(it.x, ...playZone());
+        it.x += (Math.sin(it.phase) * view.sway + Math.sin(time * .8) * view.push) * unit * dt;
+        if (solo || it.kind === 'thing') it.x = clamp(it.x, ...playZone());
       }
 
       const dx = Math.abs(it.x - hero.x);
@@ -636,10 +660,15 @@
         if (it.kind === 'icicle') { freeze(); if (solo) loseLife(); return false; }
         if (!hero.frozen) { collect(it); return false; }
       }
-      if (it.y > groundAt(it.x) + 40 * unit) { if (it.kind === 'good') dropped(); burst(it.x, it.y, 7, 'snow'); return false; }
+      if (it.y > groundAt(it.x) + 40 * unit) {
+        if (it.kind === 'good') dropped();
+        if (it.kind === 'thing') decide(it, false);
+        burst(it.x, it.y, 7, 'snow');
+        return false;
+      }
       return true;
     });
-    if (clearing || quiz || phase === 'over' || (!solo && caught === GOAL)) clearSky();
+    if (clearing || phase === 'over' || (!solo && caught === GOAL)) clearSky();
     clearing = false;
   }
 
@@ -651,28 +680,27 @@
       loseLife();
       return;
     }
+    const judging = items.some(i => i.kind === 'thing');   // its question stays in the bubble
     hero.hop = 1;
     burst(it.x, it.y, 6, 'spark');
     buzz(12);
     if (it.kind === 'slipper') {
       const slot = SLIPPER_SLOTS[slippers];
       sound.slipper();
-      say('slipper', 1700, slippers);
+      if (!judging) say('slipper', 1700, slippers);
       slippers++;
       if (slot) flying.push({ ...it, from: [it.x, it.y], slot, t: 0 });
       return;
     }
-    if (it.kind === 'good' && ornamentsLeft() <= 0) return;
+    if (it.kind === 'thing') { decide(it, true); return; }
+    if (ornamentsLeft() <= 0) return;
     sound.bell(NOTE[MELODY[caught % GOAL]]);
-    if (it.kind === 'letter') { caught++; openQuiz(it); return; }
-
-    // Unused letter slots are filled with ordinary ornaments
-    const slots = [...ORNAMENT_SLOTS, ...LETTER_SLOTS.slice(solo ? 0 : card.questions.length)];
-    flying.push({ ...it, from: [it.x, it.y], slot: slots[(caught - asked) % slots.length], t: 0 });
+    const slots = solo ? [...ORNAMENT_SLOTS, ...THING_SLOTS] : ORNAMENT_SLOTS;
+    flying.push({ ...it, from: [it.x, it.y], slot: slots[ornaments() % slots.length], t: 0 });
     caught++; streak++;
     if (solo) { solo.score += hero.cool ? 2 : 1; solo.pace++; showHud(); }
-    if (streak === STREAK && !hero.cool) { hero.cool = .01; if (solo) showHud(); say('cool', 1900); burst(hero.x, crateY() + 20 * unit, 12, 'spark'); }
-    else if (caught % (solo ? 6 : 3) === 1) say('good', 1100);
+    if (streak === STREAK && !hero.cool) { hero.cool = .01; if (solo) showHud(); if (!judging) say('cool', 1900); burst(hero.x, crateY() + 20 * unit, 12, 'spark'); }
+    else if (!judging && caught % (solo ? 6 : 3) === 1) say('good', 1100);
     if (solo) checkWorld();
   }
 
@@ -697,7 +725,7 @@
     const next = WORLDS.findLast(w => solo.score >= w.at);
     if (next === world) return;
     const index = WORLDS.indexOf(next);
-    enterWorld(next);
+    changeScenery(next, mode);
     solo.pace = Math.max(0, solo.pace - 16);
     clearing = true; spawnIn = 1.2;
     const banner = $('banner');
@@ -776,52 +804,20 @@
     setGroundGoal();
   }
 
-  /* ---------- Questions ---------- */
-  function openQuiz(letter) {
-    const current = card.questions[asked], { question } = current;
-    const who = Post.isWho(current), right = who ? card.to : current.right, wrong = who ? card.from : current.wrong;
-    quiz = { letter, who, over: false };
-    say(null);
-    $('quizText').textContent = question;
-    $('quizChoices').replaceChildren(...(Math.random() < .5 ? [right, wrong] : [wrong, right]).map(answer => {
-      const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--no', textContent: answer, dir: 'auto' });
-      button.addEventListener('click', () => (who ? tellQuiz(button, answer) : answerQuiz(button, answer === right)));
-      button.dataset.right = answer === right;
-      return button;
-    }));
-    $('quiz').hidden = false;
-    $('quiz').focus({ preventScroll: true });
-  }
-
-  function answerQuiz(button, isRight) {
-    if (!quiz || quiz.over) return;
-    quiz.over = true;
-    answers.push(isRight);
-    button.classList.add(isRight ? 'is-right' : 'is-wrong');
-    if (!isRight) $('quizChoices').querySelector('[data-right="true"]').classList.add('is-right');
-    if (isRight) { sound.right(); buzz([15, 30, 15]); } else { sound.slipper(); buzz(60); }
-    setTimeout(() => closeQuiz(isRight), isRight ? 750 : 1500);
-  }
-
-  // "Which of us" has no wrong answer: it goes into the bag for the sender
-  function tellQuiz(button, name) {
-    if (!quiz || quiz.over) return;
-    quiz.over = true;
-    answers.push(name);
-    button.classList.add('is-right');
-    sound.right(); buzz(20);
-    setTimeout(() => closeQuiz(true, name === card.to ? 'pickedSelf' : 'pickedSender'), 550);
-  }
-
-  function closeQuiz(isRight, line = 'right') {
-    const { letter } = quiz;
-    $('quiz').hidden = true;
-    quiz = null;
-    flying.push({ ...letter, look: { shape: 'letter', iced: !isRight }, from: [W / 2, H * .3], slot: LETTER_SLOTS[asked], t: 0 });
-    asked++;
-    spawnIn = .5;
-    if (isRight) { hero.hop = 1.2; burst(W / 2, H * .3, 16, treat()); say(line, 1700); }
-    else { freeze('wrong'); }
+  /* ---------- Likes and dislikes: catch what the sender loves, dodge the rest ---------- */
+  function decide(it, took) {
+    const thing = things[decided];
+    thing.right = took === thing.liked;
+    if (took) flying.push({ ...it, look: { ...it.look, iced: !thing.right }, from: [it.x, it.y], slot: THING_SLOTS[decided], t: 0 });
+    decided++; caught++;
+    spawnIn = Math.max(spawnIn, .5);
+    if (thing.right) {
+      sound.right(); buzz([15, 30, 15]);
+      if (took) burst(it.x, it.y, 14, treat()); else hero.hop = 1;
+      say(took ? 'likeCaught' : 'hateDropped', 1900, undefined, named(thing));
+    } else if (took) freeze('hateCaught', named(thing));
+    else { sound.slipper(); say('likeDropped', 2000, undefined, named(thing)); }
+    showProgress(caught - flying.filter(f => f.kind === 'good').length);
   }
 
   function updateFlying(dt) {
@@ -830,22 +826,23 @@
       if (f.t < 1) return true;
       hung.push({ kind: f.kind, look: f.look, slot: f.slot, angle: 0, spin: rand(-5, 5) });
       if (f.kind !== 'slipper') {
-        if (!solo) showProgress(hungCount());
-        if (hungCount() === GOAL) { if (solo) fullTree(); else startStar(); }
+        if (!solo) showProgress(caught - flying.filter(o => o !== f && o.kind === 'good' && o.t < 1).length);
+        else if (hungCount() === GOAL) fullTree();
       }
       return false;
     });
+    if (phase === 'play' && !solo && caught === GOAL && !flying.length) startStar();
   }
 
   const hungCount = () => hung.filter(o => o.kind !== 'slipper').length;
 
-  function freeze(line = 'frozen') {
+  function freeze(line = 'frozen', values) {
     if (hero.frozen) return;
     streak = 0; hero.cool = 0;
     hero.frozen = solo ? 2.2 : 3.2; hero.cracks = 0; hero.shake = 0;
     sound.freeze(); buzz([20, 30, 40]);
-    say(line, line === 'frozen' ? 3000 : 1300);
-    if (line !== 'frozen') setTimeout(() => hero.frozen && say('frozen', 1900), 1300);
+    say(line, line === 'frozen' ? 3000 : 1700, undefined, values);
+    if (line !== 'frozen') setTimeout(() => hero.frozen && say('frozen', 1500), 1700);
   }
 
   function crackIce(amount) {
@@ -944,17 +941,26 @@
   }
 
   /* ---------- The reply that goes back to the sender ---------- */
-  const score = () => ({ n: answers.filter(a => a === true).length, all: answers.filter(a => typeof a === 'boolean').length });
+  const percent = () => Math.round(things.filter(t => t.right).length / things.length * 100);
 
   function replyText() {
-    const t = words(), { n, all } = score();
-    const missed = card.questions.filter((_, i) => answers[i] === false).map(q => lang === 'ar' ? `«${q.question}»` : `“${q.question}”`);
+    const t = words(), n = percent(), missed = things.filter(x => !x.right).map(x => named(x).item);
     return [
       tell(t.replyHello),
-      ...card.questions.flatMap((q, i) => Post.isWho(q) ? [`${q.question} ${answers[i]}`] : []),
-      all && tell(t.replyScore, { n, all }) + (missed.length ? ' ' + tell(t.replyMissed, { list: missed.join(lang === 'ar' ? '، ' : ', ') }) : ''),
+      tell(t.replyScore, { n }) + (missed.length ? ' ' + tell(t.replyMissed, { list: missed.join(lang === 'ar' ? '، ' : ', ') }) : ''),
       tell(t.replyYes, { ask: card.ask }) + ' ' + tell(t.replyDodge[Math.min(dodges, t.replyDodge.length - 1)], { n: dodges }),
-    ].filter(Boolean).join('\n');
+    ].join('\n');
+  }
+
+  function showResult() {
+    const t = words(), n = percent();
+    $('afterText').textContent = tell(n === 100 ? t.scoreAll : n >= 50 ? t.scoreSome : t.scoreLow, { n });
+    $('recap').replaceChildren(...things.map(x => {
+      const chip = Object.assign(document.createElement('li'), { className: x.right ? 'is-right' : 'is-wrong', textContent: Post.thing(x.id).emoji });
+      chip.append(Object.assign(document.createElement('i'), { textContent: x.right ? '✓' : '✗' }));
+      chip.setAttribute('aria-label', `${named(x).item}: ${x.liked ? t.liked : t.hated} ${x.right ? '✓' : '✗'}`);
+      return chip;
+    }));
   }
 
   // Whoever played can make one straight away, with the two names swapped
@@ -971,10 +977,10 @@
       ...options,
       onPlay: startSolo, best: readBest, target: challenge?.score,
       onStep: line => { setGroundGoal(); hero.hop = 1; hero.goal = sceneryLeft(groundGoal); speak(line, 60000); },
-      // Every finished question hangs a letter on the tree behind the form
-      onQuestions: count => {
-        if (count > hung.length) { hero.hop = 1; sound.bell(NOTE.G); }
-        hung = LETTER_SLOTS.slice(0, count).map((slot, i) => hung[i] || { kind: 'letter', look: { shape: 'letter' }, slot, angle: 0, spin: 5 });
+      // Every pick hangs on the tree behind the form, dislikes frozen
+      onPicks: (likes, hates) => {
+        if (likes.length + hates.length > hung.length) { hero.hop = 1; sound.bell(NOTE.G); }
+        hung = [...likes, ...hates].map((id, i) => ({ kind: 'thing', look: { shape: 'thing', id, iced: i >= likes.length }, slot: THING_SLOTS[i], angle: hung[i]?.angle || 0, spin: hung[i]?.spin ?? 5 }));
       },
     });
   }
@@ -982,16 +988,16 @@
   /* =====================================================================
      8. Speech bubble, language, progress
      ===================================================================== */
-  function say(key, ms = 1500, index) {
+  function say(key, ms = 1500, index, values) {
     const line = key && words()[key];
-    speak(Array.isArray(line) ? (index === undefined ? pick(line) : line[index % line.length]) : line, ms);
+    speak(Array.isArray(line) ? (index === undefined ? pick(line) : line[index % line.length]) : line, ms, values);
   }
 
-  function speak(line, ms) {
+  function speak(line, ms, values) {
     const bubble = $('bubble');
     clearTimeout(bubbleTimer);
     if (!line) { bubble.classList.remove('is-on'); return; }
-    bubble.textContent = tell(line);
+    bubble.textContent = tell(line, values);
     bubble.classList.add('is-on');
     bubbleTimer = setTimeout(() => bubble.classList.remove('is-on'), ms);
   }
@@ -1036,6 +1042,7 @@
     $('langBtn').textContent = t.otherLang;
     $('langBtn').lang = lang === 'ar' ? 'en' : 'ar';
     $('soundBtn').setAttribute('aria-label', t.sound);
+    $('modeBtn').setAttribute('aria-label', t.darkMode);
     say(null);
     showSupport();
     Setup.translate(lang);
@@ -1052,14 +1059,13 @@
     $('question').textContent = dodges >= 5 ? t.shattered : card.ask;
     $('yesBtn').textContent = t.yes;
     $('noBtn').textContent = noText();
-    const { n, all } = score();
-    $('afterText').textContent = tell(!all ? t.scoreTold : n === all ? t.scoreAll : n ? t.scoreSome : t.scoreNone, { n, all });
+    showResult();
     $('sendReply').textContent = tell(t.sendReply);
     $('sendReply').href = Post.whatsapp(replyText());
     $('copyReply').textContent = t.copyReply;
     $('makeOwn').textContent = tell(t.makeOwn);
     $('againBtn').textContent = t.again;
-    showProgress(hungCount());
+    showProgress(caught);
     setGroundGoal();
   }
 
@@ -1104,24 +1110,57 @@
     g.closePath();
   }
 
-  // A sealed letter; a wrong answer leaves it frozen
-  function drawLetter(g, look, r, outlined) {
+  // The sealed letter in the postman's bag
+  function drawLetter(g, r) {
     const w = r * 1.35, h = r * .95;
     g.save(); g.lineJoin = 'round';
-    if (outlined) { g.shadowColor = COLOR.lamp; g.shadowBlur = 26 * dpr; }
-    g.fillStyle = look.iced ? '#bfe0f6' : COLOR.cream;
+    g.fillStyle = COLOR.cream;
     g.beginPath(); g.roundRect(-w, -h, w * 2, h * 2, r * .16); g.fill();
-    g.shadowBlur = 0;
-    g.strokeStyle = look.iced ? '#fff' : '#d9a766'; g.lineWidth = r * .13; g.stroke();
+    g.strokeStyle = '#d9a766'; g.lineWidth = r * .13; g.stroke();
     g.beginPath(); g.moveTo(-w, -h * .85); g.lineTo(0, h * .2); g.lineTo(w, -h * .85); g.stroke();
-    g.fillStyle = look.iced ? '#6faede' : COLOR.berry;
+    g.fillStyle = COLOR.berry;
     g.beginPath(); g.arc(0, h * .15, r * .36, 0, TAU); g.fill();
-    if (look.iced) g.drawImage(crystalArt, -r * .3, h * .15 - r * .3, r * .6, r * .6);
     g.restore();
   }
 
+  // Emoji are slow to draw as text, so each one is drawn once and kept
+  const emojiArt = new Map();
+  function emoji(id) {
+    if (!emojiArt.has(id)) {
+      const c = makeCanvas(128, 128), g = c.getContext('2d');
+      g.font = '92px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(Post.thing(id).emoji, 64, 70);
+      emojiArt.set(id, c);
+    }
+    return emojiArt.get(id);
+  }
+
+  function drawThing(g, look, r, outlined) {
+    g.save();
+    if (outlined) { g.shadowColor = COLOR.lamp; g.shadowBlur = 24 * dpr; }
+    g.fillStyle = look.iced ? '#bfe0f6' : COLOR.cream;
+    g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+    g.shadowBlur = 0;
+    g.strokeStyle = look.iced ? '#6faede' : COLOR.lamp; g.lineWidth = r * .13; g.stroke();
+    if (look.iced) g.globalAlpha = .6;
+    g.drawImage(emoji(look.id), -r * .82, -r * .82, r * 1.64, r * 1.64);
+    g.restore();
+  }
+
+  function drawFallingThing(it) {
+    ctx.save(); ctx.translate(it.x, it.y);
+    drawThing(ctx, it.look, it.r, true);
+    ctx.font = `700 ${17 * unit}px "Baloo Bhaijaan 2", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.direction = lang === 'ar' ? 'rtl' : 'ltr';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = COLOR.ink; ctx.fillStyle = '#fff';
+    const { item } = named(it.look);
+    ctx.strokeText(item, 0, it.r + 6 * unit); ctx.fillText(item, 0, it.r + 6 * unit);
+    ctx.restore();
+  }
+
   function drawOrnament(g, look, r, outlined) {
-    if (look.shape === 'letter') { drawLetter(g, look, r * 1.15, outlined); return; }
+    if (look.shape === 'thing') { drawThing(g, look, r * 1.4, outlined); return; }
     g.save();
     if (outlined) { g.shadowColor = 'rgb(255 255 255 / .95)'; g.shadowBlur = 10 * dpr; }
     if (look.shape === 'mitten') {
@@ -1177,7 +1216,7 @@
     ctx.save(); ctx.translate(it.x + shake, it.y);
     const fill = ctx.createLinearGradient(-r * .5, 0, r * .5, 0);
     fill.addColorStop(0, '#fff'); fill.addColorStop(.45, '#c7e6fa'); fill.addColorStop(1, '#6faede');
-    ctx.fillStyle = fill; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.fillStyle = fill; ctx.strokeStyle = mode === 'dark' ? '#fff' : '#3f7fb8'; ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(-r * .62, -r * 2.6); ctx.lineTo(r * .62, -r * 2.6);
     ctx.quadraticCurveTo(r * .5, -r * .6, r * .06, r * 1.4);
@@ -1342,7 +1381,7 @@
       g.strokeStyle = '#7d5128'; g.lineWidth = 3.500; g.lineCap = 'round';
       g.beginPath(); g.moveTo(-31, -46); g.quadraticCurveTo(-8, -30, 22, -25); g.stroke();
       g.save(); g.translate(25, -17); g.rotate(-.08 - p.lean * .8);
-      g.save(); g.translate(1, -11); g.rotate(.12); drawLetter(g, {}, 7.500); g.restore();
+      g.save(); g.translate(1, -11); g.rotate(.12); drawLetter(g, 7.500); g.restore();
       g.fillStyle = '#b98244'; g.beginPath(); g.roundRect(-13, -9, 26, 20, 4); g.fill();
       g.fillStyle = '#7d5128'; g.beginPath(); g.moveTo(-13, -7); g.lineTo(13, -7); g.lineTo(9, 2); g.lineTo(-9, 2); g.fill();
       g.fillStyle = COLOR.lamp; g.beginPath(); g.arc(0, 2, 2.400, 0, TAU); g.fill();
@@ -1437,14 +1476,14 @@
      11. Movement
      ===================================================================== */
   function updateSnow(dt) {
-    wind = follow(wind, Math.sin(time * .23) * 16 + tilt * 130 + world.wind * (.7 + Math.sin(time * .8) * .3), 1.5, dt);
+    wind = follow(wind, Math.sin(time * .23) * 16 + tilt * 130 + view.wind * (.7 + Math.sin(time * .8) * .3), 1.5, dt);
     for (const s of snow) {
       // Snow is pushed away by a hovering mouse or a finger
       const dx = s.x - pointer.x, dy = s.y - pointer.y, d = Math.hypot(dx, dy), reach = 110 * unit;
       if (d < reach && d > 1) { const push = (1 - d / reach) * 1500 * dt; s.vx += dx / d * push; s.vy += dy / d * push; }
       s.vx *= Math.exp(-2.2 * dt); s.vy *= Math.exp(-2.2 * dt);
       s.x += (wind * s.depth + Math.sin(time * 1.2 + s.sway) * 11 + s.vx) * dt;
-      s.y += ((26 + 62 * s.depth) * unit * world.fall + s.vy) * dt;
+      s.y += ((26 + 62 * s.depth) * unit * view.fall + s.vy) * dt;
       s.spin += dt * .7;
       if (s.y > H + 12) { s.y = -12; s.x = rand(0, W); s.vx = s.vy = 0; }
       if (s.x < -14) s.x = W + 12; else if (s.x > W + 14) s.x = -12;
@@ -1477,6 +1516,7 @@
 
   let last = 0;
   function frame(now) {
+    document.documentElement.toggleAttribute('data-playing', phase === 'play' || phase === 'star');
     const dt = Math.min((now - last) / 1000 || 0, .04);
     last = now; time += dt;
 
@@ -1497,7 +1537,7 @@
     pointer.vx *= Math.exp(-9 * dt);
 
     ctx.drawImage(skyArt, 0, 0, W, H);
-    if (world.lightning) drawLightning(dt);
+    if (view.lightning) drawLightning(dt);
     ctx.drawImage(landArt, 0, ground - H * GROUND, W, H);
     if (leaving) {
       leaving.left -= dt / .9;
@@ -1507,15 +1547,16 @@
       ctx.globalAlpha = 1;
     }
     drawSnow(false);
-    drawGround(world.ground);
+    drawGround(view.ground);
     if (leaving) {
-      ctx.globalAlpha = clamp(leaving.left, 0, 1); drawGround(leaving.world.ground); ctx.globalAlpha = 1;
+      ctx.globalAlpha = clamp(leaving.left, 0, 1); drawGround(leaving.ground); ctx.globalAlpha = 1;
       if (leaving.left <= 0) leaving = null;
     }
     drawTree();
     drawStar();
     for (const it of items) {
       if (it.kind === 'icicle') { drawIcicle(it); continue; }
+      if (it.kind === 'thing') { drawFallingThing(it); continue; }
       ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(solo && it.kind === 'slipper' ? it.phase * 3 : Math.sin(it.phase) * .3 + it.spin);
       if (it.kind === 'slipper') drawSlipper(ctx, it.r, true); else drawOrnament(ctx, it.look, it.r, true);
       ctx.restore();
@@ -1525,7 +1566,7 @@
       const midX = (x0 + x1) / 2, midY = Math.min(y0, y1) - 90 * unit;
       const x = lerp(lerp(x0, midX, t), lerp(midX, x1, t), t), y = lerp(lerp(y0, midY, t), lerp(midY, y1, t), t);
       ctx.save(); ctx.translate(x, y); ctx.rotate((1 - t) * 5);
-      const r = lerp(f.r, tree.h * .034, t);
+      const r = lerp(f.kind === 'thing' ? f.r / 1.4 : f.r, tree.h * .034, t);
       if (f.kind === 'slipper') drawSlipper(ctx, r); else drawOrnament(ctx, f.look, r);
       ctx.restore();
     }
@@ -1626,11 +1667,21 @@
     sound.on = !sound.on;
     e.currentTarget.setAttribute('aria-pressed', sound.on);
   });
+  function setMode(next) {
+    changeScenery(world, next);
+    if (phase === 'frost' && wiped.size < 12) paintFrost();
+  }
+  $('modeBtn').addEventListener('click', () => {
+    setMode(mode === 'dark' ? 'light' : 'dark');
+    try { localStorage.setItem(MODE, mode); } catch { /* storage is off */ }
+  });
+  prefersDark.addEventListener?.('change', e => { if (!savedMode()) setMode(e.matches ? 'dark' : 'light'); });
   addEventListener('resize', layout);
 
   /* =====================================================================
      13. Start
      ===================================================================== */
+  showMode();
   reset();
   W = 0; layout();
   lastX = W / 2;

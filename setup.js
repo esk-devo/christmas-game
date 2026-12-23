@@ -7,11 +7,10 @@ const Setup = (() => {
   const $ = id => document.getElementById(id);
   const form = $('setup'), field = form.elements;
   const steps = [...form.querySelectorAll('[data-step]')];
-  const numbers = Array.from({ length: Post.MAX_QUESTIONS }, (_, i) => i);
-  // Two names and a relationship are enough for a link. Writing your own words is a side trip from there.
-  const NEXT = { who: 'link', questions: 'message', message: 'link' };
-  const BACK = { who: 'home', questions: 'link', message: 'questions', link: 'who' };
-  let step = 'home', lang = 'ar', hooks = {}, ready = [];     // ready: the penguin's own questions
+  // Two names, a relationship and six taps. Writing your own words is a side trip from the link.
+  const NEXT = { who: 'likes', likes: 'hates', hates: 'link', message: 'link' };
+  const BACK = { who: 'home', likes: 'who', hates: 'likes', link: 'hates', message: 'link' };
+  let step = 'home', lang = 'ar', hooks = {};
 
   $('relationPick').append(...Post.RELATIONS.map(key => {
     const label = document.createElement('label');
@@ -19,8 +18,16 @@ const Setup = (() => {
     label.lastChild.dataset.t = key;
     return label;
   }));
-  for (const [name, limit] of [['from', 'name'], ['to', 'name'], ['message', 'message'], ['ask', 'ask'],
-    ...numbers.flatMap(i => [[`q${i}`, 'question'], [`r${i}`, 'answer'], [`w${i}`, 'answer']])]) {
+  for (const grid of form.querySelectorAll('[data-tiles]')) {
+    grid.append(...Post.THINGS.map(({ emoji }, i) => {
+      const tile = Object.assign(document.createElement('button'), { type: 'button', className: 'tile' });
+      tile.dataset.id = Post.thingId(i);
+      tile.append(Object.assign(document.createElement('b'), { textContent: emoji }), document.createElement('span'));
+      tile.addEventListener('click', () => pickThing(grid.dataset.tiles, tile.dataset.id));
+      return tile;
+    }));
+  }
+  for (const [name, limit] of [['from', 'name'], ['to', 'name'], ['message', 'message'], ['ask', 'ask']]) {
     field[name].maxLength = Post.LIMIT[limit];
     field[name].dir = 'auto';
   }
@@ -28,41 +35,45 @@ const Setup = (() => {
   const value = name => Post.clean(field[name].value);
   const text = () => Post.TEXT[lang];
   const relationText = () => Post.RELATION_TEXT[lang][value('relation') || 'any'];
-  const questionAt = i => ({ question: value(`q${i}`), right: value(`r${i}`), wrong: value(`w${i}`) });
-  const isFull = q => Boolean(q.question && q.right && q.wrong);
-  const isEmpty = q => !q.question && !q.right && !q.wrong;
-  const written = () => numbers.map(questionAt).filter(isFull);
   const card = () => ({
     lang, relation: value('relation'), gender: value('gender'), from: value('from'), to: value('to'),
     message: value('message'), ask: value('ask'),
-    questions: [...written(), ...ready.map(question => ({ question, right: '', wrong: '' }))].slice(0, Post.MAX_QUESTIONS),
+    likes: value('likes'), hates: value('hates'),
   });
 
-  /* ---------- Suggestions and the penguin's own words ---------- */
+  /* ---------- Likes and dislikes ---------- */
+  function pickThing(name, id) {
+    const list = [...value(name)], other = name === 'likes' ? 'hates' : 'likes', adding = !list.includes(id);
+    if (adding) { list.push(id); if (list.length > Post.PICKS) list.shift(); } else list.splice(list.indexOf(id), 1);
+    field[name].value = list.join('');
+    field[other].value = value(other).replace(id, '');
+    $('setupError').textContent = '';
+    showTiles();
+    changed();
+    // The third tap moves on by itself, after a moment to see it land
+    if (adding && list.length === Post.PICKS) setTimeout(() => { if (step === name && value(name).length === Post.PICKS) show(NEXT[name]); }, 450);
+  }
+
+  function showTiles() {
+    for (const tile of form.querySelectorAll('.tile')) {
+      const name = tile.parentElement.dataset.tiles, { id } = tile.dataset;
+      tile.setAttribute('aria-pressed', value(name).includes(id));
+      tile.disabled = name === 'hates' && value('likes').includes(id);
+      tile.lastChild.textContent = Post.thing(id)[lang];
+    }
+  }
+
+  /* ---------- Suggestions ---------- */
   const LISTS = { message: 'messages', ask: 'asks' };
-  const listFor = name => relationText()[LISTS[name] || 'questions'].map(line => Post.fill(line, value('gender')));
+  const listFor = name => relationText()[LISTS[name]].map(line => Post.fill(line, value('gender')));
   const isSuggested = name => Object.values(Post.RELATION_TEXT).flatMap(Object.values)
     .some(r => r[LISTS[name]].some(line => [Post.fill(line, 'm'), Post.fill(line, 'f')].includes(value(name))));
 
   function suggest(name) {
-    const list = listFor(name), used = numbers.map(i => value(`q${i}`)), now = list.indexOf(value(name));
-    for (let i = 1; i <= list.length; i++) {
-      const next = list[(now + i) % list.length];
-      if (name[0] === 'q' && used.includes(next)) continue;
-      field[name].value = next;
-      break;
-    }
-    // A new question makes the old answers wrong
-    if (name[0] === 'q') { field[`r${name[1]}`].value = field[`w${name[1]}`].value = ''; field[`r${name[1]}`].focus(); }
+    const list = listFor(name);
+    field[name].value = list[(list.indexOf(value(name)) + 1) % list.length];
     $('setupError').textContent = '';
     changed();
-  }
-
-  function pickQuestions() {
-    const list = relationText().who, start = Math.floor(Math.random() * list.length);
-    const before = ready;
-    ready = numbers.map(i => list[(start + i) % list.length]);
-    if (ready[0] === before[0]) ready = numbers.map(i => list[(start + 1 + i) % list.length]);
   }
 
   // Ready-made words follow the relationship until somebody edits them
@@ -71,7 +82,6 @@ const Setup = (() => {
       const list = listFor(name);
       if (!value(name) || (isSuggested(name) && !list.includes(value(name)))) field[name].value = list[0];
     }
-    if (!ready.every(q => relationText().who.includes(q)) || !ready.length) pickQuestions();
   }
 
   /* ---------- Checks: each returns [message, field to focus] or nothing ---------- */
@@ -81,14 +91,8 @@ const Setup = (() => {
       if (!value('gender')) return ['errGender', field.gender[0]];
       if (!value('relation')) return ['errRelation', field.relation[0]];
     },
-    questions() {
-      for (const i of numbers) {
-        const q = questionAt(i);
-        if (isEmpty(q)) continue;
-        if (!isFull(q)) return ['errPartial', field[!q.question ? `q${i}` : !q.right ? `r${i}` : `w${i}`]];
-        if (q.right === q.wrong) return ['errSame', field[`w${i}`]];
-      }
-    },
+    likes: () => value('likes').length < Post.PICKS ? ['errPicks', form.querySelector('[data-tiles="likes"] .tile')] : null,
+    hates: () => value('hates').length < Post.PICKS ? ['errPicks', form.querySelector('[data-tiles="hates"] .tile:enabled')] : null,
     message() {
       if (!value('message')) return ['errMessage', field.message];
       if (!value('ask')) return ['errAsk', field.ask];
@@ -106,6 +110,7 @@ const Setup = (() => {
     $('nextBtn').textContent = NEXT[step] === 'link' ? text().finish : text().next;
     if (step === 'link') { fillGaps(); showLink(); }
     if (step === 'home') showHome();
+    if (value('likes') || step === 'likes' || step === 'hates') showTiles();
     form.scrollTop = 0;
     if (focus) { const title = form.querySelector(`[data-step="${step}"] h2`); title.tabIndex = -1; title.focus({ preventScroll: true }); }
     hooks.onStep?.(step === 'home' && hooks.target ? Post.fill(text().homeTarget, 'm', { n: hooks.target }) : text().stepSay[step]);
@@ -125,22 +130,21 @@ const Setup = (() => {
     $('sendInvite').href = Post.whatsapp(`${invite}\n${link}`);
     $('preview').href = $('linkBox').value = link;
     // The sender always sees what is about to be said in their name
-    $('saysText').replaceChildren(...[...made.questions.map(q => q.question), made.message, made.ask]
+    $('saysText').replaceChildren(...[made.message, made.ask]
       .map(line => Object.assign(document.createElement('span'), { textContent: line, dir: 'auto' })));
-    $('shuffleBtn').hidden = !isSuggested('message') && written().length === Post.MAX_QUESTIONS;
+    $('shuffleBtn').hidden = !isSuggested('message');
     $('localNote').hidden = location.protocol !== 'file:' && !['localhost', '127.0.0.1'].includes(location.hostname);
   }
 
   function shuffle() {
-    pickQuestions();
-    if (isSuggested('message')) suggest('message');
+    suggest('message');
     showLink();
   }
 
   // Keep a draft for this tab: phones often close a tab while its owner is in another app
   function changed() {
     try { sessionStorage.setItem(DRAFT, JSON.stringify([...new FormData(form)])); } catch { /* storage is off */ }
-    hooks.onQuestions?.(step === 'link' ? Post.MAX_QUESTIONS : step === 'questions' || step === 'message' ? written().length : 0);
+    hooks.onPicks?.(...(step === 'home' ? ['', ''] : [value('likes'), value('hates')]));
   }
 
   function restore() {
@@ -159,10 +163,10 @@ const Setup = (() => {
     if (hooks.onStep && !form.hidden) show(step, false);        // before start() there is nothing to refresh
   }
 
-  /* options: onStep(line), onQuestions(count), onPlay(), best(), target (score to beat), names, broken */
+  /* options: onStep(line), onPicks(likes, hates), onPlay(), best(), target (score to beat), names, broken */
   function start(options) {
     hooks = options;
-    if (options.names) { form.reset(); field.from.value = options.names.from; field.to.value = options.names.to; } else restore();
+    if (options.names) { form.reset(); field.likes.value = field.hates.value = ''; field.from.value = options.names.from; field.to.value = options.names.to; } else restore();
     form.hidden = false;
     show(options.names ? 'who' : 'home', false);
     if (options.broken) { $('setupError').hidden = false; $('setupError').textContent = text().broken; }
@@ -183,7 +187,7 @@ const Setup = (() => {
   $('playBtn').addEventListener('click', () => hooks.onPlay());
   $('sendBtn').addEventListener('click', () => show('who'));
   $('shuffleBtn').addEventListener('click', shuffle);
-  $('customizeBtn').addEventListener('click', () => show('questions'));
+  $('customizeBtn').addEventListener('click', () => show('message'));
   for (const button of form.querySelectorAll('[data-suggest]')) button.addEventListener('click', () => suggest(button.dataset.suggest));
   $('linkBox').addEventListener('focus', e => e.target.select());
   $('copyLink').addEventListener('click', async e => {

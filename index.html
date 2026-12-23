@@ -38,6 +38,12 @@
     <button id="langBtn" type="button"></button>
     <div id="garland" class="garland" role="img"></div>
     <div id="hud" class="hud" role="img" hidden><b id="points"></b><span id="lives"></span></div>
+    <button id="modeBtn" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path class="to-dark" d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z" fill="currentColor"/>
+        <path class="to-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>
+      </svg>
+    </button>
     <button id="soundBtn" type="button" aria-pressed="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/>
@@ -58,11 +64,6 @@
     <p id="banner" class="banner" role="status"></p>
     <p id="bubble" class="bubble" role="status"></p>
     <button id="starBtn" class="star-btn" type="button" hidden></button>
-
-    <section id="quiz" class="quiz" role="dialog" aria-labelledby="quizText" tabindex="-1" hidden>
-      <p id="quizText" dir="auto"></p>
-      <div id="quizChoices" class="quiz__choices"></div>
-    </section>
 
     <form id="setup" class="sheet setup" novalidate autocomplete="off" hidden>
       <div data-step="home">
@@ -89,33 +90,18 @@
         </fieldset>
       </div>
 
-      <div data-step="questions" hidden>
-        <h2 data-t="stepTitle.questions"></h2>
-        <p class="help" data-t="questionsHelp"></p>
-        <div class="question-box" data-question="0">
-          <label class="field"><span class="field__top"><span data-t="questionLabel.0"></span><button type="button" class="suggest" data-suggest="q0" data-t="suggest"></button></span>
-            <input name="q0" type="text"></label>
-          <div class="pair">
-            <label class="field"><span data-t="rightLabel"></span><input name="r0" type="text"></label>
-            <label class="field"><span data-t="wrongLabel"></span><input name="w0" type="text"></label>
-          </div>
-        </div>
-        <div class="question-box" data-question="1">
-          <label class="field"><span class="field__top"><span data-t="questionLabel.1"></span><button type="button" class="suggest" data-suggest="q1" data-t="suggest"></button></span>
-            <input name="q1" type="text"></label>
-          <div class="pair">
-            <label class="field"><span data-t="rightLabel"></span><input name="r1" type="text"></label>
-            <label class="field"><span data-t="wrongLabel"></span><input name="w1" type="text"></label>
-          </div>
-        </div>
-        <div class="question-box" data-question="2">
-          <label class="field"><span class="field__top"><span data-t="questionLabel.2"></span><button type="button" class="suggest" data-suggest="q2" data-t="suggest"></button></span>
-            <input name="q2" type="text"></label>
-          <div class="pair">
-            <label class="field"><span data-t="rightLabel"></span><input name="r2" type="text"></label>
-            <label class="field"><span data-t="wrongLabel"></span><input name="w2" type="text"></label>
-          </div>
-        </div>
+      <div data-step="likes" hidden>
+        <h2 data-t="stepTitle.likes"></h2>
+        <p class="help" data-t="likesHelp"></p>
+        <div class="tiles" data-tiles="likes"></div>
+        <input name="likes" type="hidden">
+      </div>
+
+      <div data-step="hates" hidden>
+        <h2 data-t="stepTitle.hates"></h2>
+        <p class="help" data-t="hatesHelp"></p>
+        <div class="tiles" data-tiles="hates"></div>
+        <input name="hates" type="hidden">
       </div>
 
       <div data-step="message" hidden>
@@ -178,6 +164,7 @@
       </div>
       <div id="after" hidden>
         <p id="afterText" class="question"></p>
+        <ul id="recap" class="recap"></ul>
         <a id="sendReply" class="btn btn--yes" target="_blank" rel="noopener"></a>
         <div class="row">
           <button id="copyReply" class="btn btn--no" type="button"></button>
