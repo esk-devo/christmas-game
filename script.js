@@ -636,7 +636,7 @@
     no.className = 'btn btn--no'; no.hidden = false; no.style.transform = '';
     $('choices').append(no);
     $('yesBtn').style.removeProperty('--grow');
-    $('finale').hidden = true; $('finale').classList.remove('is-on', 'is-answered');
+    $('finale').hidden = true; $('finale').classList.remove('is-on');
     $('ask').hidden = false; $('after').hidden = true;
     $('starBtn').hidden = true;
     $('over').hidden = true; $('hud').hidden = true; $('garland').hidden = false;
@@ -988,7 +988,6 @@
     phase = 'done';
     $('noBtn').hidden = true;
     $('ask').hidden = true; $('after').hidden = false;
-    $('finale').classList.add('is-answered');
     applyLanguage();
     $('sendReply').focus({ preventScroll: true });
     sound.song(); buzz([30, 30, 30, 30, 80]);
@@ -1029,7 +1028,7 @@
   // Whoever played can make one straight away, with the two names swapped
   function makeOwn() {
     const names = { from: card.to, to: card.from };
-    card = null; $('photo').hidden = true;
+    card = null;
     history.pushState(null, '', location.pathname + location.search);
     reset();
     openSetup({ names });
@@ -1118,7 +1117,6 @@
     $('greeting').textContent = tell(t.greeting);
     $('toName').textContent = card.to;
     $('message').textContent = card.message;
-    $('photo').alt = t.photoAlt;
     $('signature').textContent = card.from;
     $('question').textContent = dodges >= 5 ? t.shattered : card.ask;
     $('yesBtn').textContent = t.yes;
@@ -1706,11 +1704,6 @@
     addEventListener('deviceorientation', e => { tilt = clamp((e.gamma || 0) / 35, -1, 1); });
   }
 
-  // The photo waits, loaded and hidden, for the finale. An expired one simply never shows.
-  if (card?.photo) {
-    $('photo').addEventListener('load', () => { $('photo').hidden = !card; setGroundGoal(); });
-    $('photo').src = Post.photoUrl(card.photo);
-  }
   $('meltBtn').addEventListener('click', () => { sound.unlock(); melt(); });
   $('starBtn').addEventListener('click', lightTree);
   $('yesBtn').addEventListener('click', sayYes);

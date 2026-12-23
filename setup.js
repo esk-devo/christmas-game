@@ -38,7 +38,7 @@ const Setup = (() => {
   const card = () => ({
     lang, relation: value('relation'), gender: value('gender'), from: value('from'), to: value('to'),
     message: value('message'), ask: value('ask'),
-    likes: value('likes'), hates: value('hates'), photo: value('photo'),
+    likes: value('likes'), hates: value('hates'),
   });
 
   /* ---------- Likes and dislikes ---------- */
@@ -64,58 +64,6 @@ const Setup = (() => {
       tile.lastChild.textContent = Post.thing(id)[lang];
     }
     for (const el of form.querySelectorAll('[data-count]')) el.textContent = Post.fill(text().picked, 'm', { n: value(el.dataset.count).length, all: Post.PICKS });
-  }
-
-  /* ---------- The optional photo ---------- */
-  let photosWork = false;
-  fetch(Post.PHOTOS).then(r => { photosWork = r.status === 204; showPhoto(); }).catch(() => {});       // no server, no photos
-
-  // Drawing it again makes it small and drops hidden details such as where it was taken
-  async function shrink(file) {
-    const url = URL.createObjectURL(file), img = new Image();
-    try {
-      img.src = url;
-      await img.decode();
-      const scale = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
-      const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.naturalWidth * scale), height: Math.round(img.naturalHeight * scale) });
-      const g = c.getContext('2d');
-      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-      g.drawImage(img, 0, 0, c.width, c.height);
-      for (const quality of [.8, .6, .4]) {
-        const blob = await new Promise(done => c.toBlob(done, 'image/jpeg', quality));
-        if (blob && blob.size <= 390_000) return blob;
-      }
-      throw new Error('too big');
-    } finally { URL.revokeObjectURL(url); }
-  }
-
-  let upload = 0;                                              // only the newest choice counts
-  async function addPhoto(file) {
-    const mine = ++upload;
-    $('setupError').textContent = '';
-    showPhoto(true);
-    let id = '';
-    try {
-      const answer = await fetch(Post.PHOTOS, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: await shrink(file) });
-      if (answer.ok) ({ id } = await answer.json());
-    } catch { /* not a picture, or no connection */ }
-    if (mine !== upload) return;
-    if (Post.isPhoto(id)) field.photo.value = id; else $('setupError').textContent = text().errPhoto;
-    changed();
-    if (step === 'link') showLink(); else showPhoto();
-  }
-
-  function showPhoto(busy = false) {
-    const id = value('photo');
-    $('photoBox').hidden = !photosWork;
-    $('photoBox').classList.toggle('is-busy', busy);
-    $('photoLabel').textContent = busy ? text().photoBusy : text().addPhoto;
-    $('photoPick').hidden = Boolean(id) && !busy;
-    $('photoShown').hidden = !id || busy;
-    if (id && !$('photoThumb').src.endsWith(id)) $('photoThumb').src = Post.photoUrl(id);
-    $('photoThumb').alt = text().photoAlt;
-    // Sending now would leave the photo behind
-    for (const el of [$('sendInvite'), $('copyLink'), $('preview')]) el.inert = busy;
   }
 
   /* ---------- Suggestions ---------- */
@@ -184,7 +132,6 @@ const Setup = (() => {
     const made = card(), link = location.href.split('#')[0] + Post.toHash(made);
     invite = Post.toInvite(made, link);
     $('sendInvite').href = Post.whatsapp(invite);
-    showPhoto();
     $('preview').href = $('linkBox').value = link;
     // The sender always sees what is about to be said in their name
     $('saysText').replaceChildren(...[made.message, made.ask]
@@ -223,7 +170,7 @@ const Setup = (() => {
   /* options: onStep(line), onPicks(likes, hates), onPlay(), best(), target (score to beat), names, broken */
   function start(options) {
     hooks = options;
-    if (options.names) { form.reset(); field.likes.value = field.hates.value = field.photo.value = ''; field.from.value = options.names.from; field.to.value = options.names.to; } else restore();
+    if (options.names) { form.reset(); field.likes.value = field.hates.value = ''; field.from.value = options.names.from; field.to.value = options.names.to; } else restore();
     form.hidden = false;
     show(options.names ? 'who' : 'home', false);
     if (options.broken) { $('setupError').hidden = false; $('setupError').textContent = text().broken; }
@@ -246,8 +193,6 @@ const Setup = (() => {
   $('shuffleBtn').addEventListener('click', shuffle);
   $('customizeBtn').addEventListener('click', () => show('message'));
   for (const button of form.querySelectorAll('[data-suggest]')) button.addEventListener('click', () => suggest(button.dataset.suggest));
-  $('photoInput').addEventListener('change', e => { const [file] = e.target.files; e.target.value = ''; if (file) addPhoto(file); });
-  $('photoRemove').addEventListener('click', () => { field.photo.value = ''; changed(); showLink(); });
   $('linkBox').addEventListener('focus', e => e.target.select());
   $('copyLink').addEventListener('click', async e => {
     const button = e.currentTarget;

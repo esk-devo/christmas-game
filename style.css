@@ -215,28 +215,6 @@ button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
 .help--count { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .help--count b { flex: none; font-size: 16px; color: var(--title); }
 
-/* The optional photo of the two of them */
-.polaroid { display: block; max-width: 100%; border: 6px solid #fff; border-block-end-width: 20px; border-radius: 4px; background: #fff; box-shadow: 0 6px 18px rgb(14 20 54 / .35); transform: rotate(-2deg); }
-.photo-box { margin-block: 8px 12px; text-align: center; }
-.photo-box label { position: relative; cursor: pointer; font-size: 16px; }
-.photo-box input[type="file"] { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-.photo-box label:focus-within { outline: 3px solid var(--lamp); outline-offset: 3px; }
-.photo-box.is-busy label { opacity: .7; pointer-events: none; }
-.photo-shown { display: flex; align-items: center; gap: 16px; text-align: start; }
-.photo-shown .polaroid { max-width: 34%; max-height: 110px; border-width: 4px; border-block-end-width: 12px; }
-.sheet [inert] { opacity: .5; }
-.pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 0; border: 0; min-width: 0; }
-.pick legend { padding: 0; margin-bottom: 4px; font-size: 15px; font-weight: 700; }
-.pick label { position: relative; flex: 1 1 auto; cursor: pointer; }
-.pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.pick span {
-  display: grid; place-items: center;
-  min-height: 46px; padding: 6px 14px;
-  border: 2px solid var(--line); border-radius: 12px; background: var(--field);
-  font-size: 16px; font-weight: 700;
-}
-.pick input:checked + span { background: var(--chosen); border-color: var(--chosen); color: #fff; }
-.pick input:focus-visible + span { outline: 3px solid var(--lamp); outline-offset: 2px; }
 .help { margin-top: 6px; font-size: 14px; font-weight: 500; line-height: 1.5; color: var(--muted); }
 .help--warn { padding: 8px 12px; border-radius: 10px; background: #ffe9bd; color: var(--ink); }
 .error { min-height: 24px; margin-top: 8px; font-size: 15px; font-weight: 700; color: var(--alert); text-align: center; }
@@ -279,18 +257,10 @@ button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
 }
 .finale h2 span { display: block; }
 .finale p { max-width: 38ch; margin: 8px auto 0; font-size: clamp(16px, 4.2vw, 19px); font-weight: 500; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
-.finale .polaroid { width: auto; max-height: min(26vh, 230px); margin: 10px auto 14px; transition: max-height .5s; }
-.finale.is-answered .polaroid { max-height: 110px; }
 @media (max-height: 700px) {
-  .finale .polaroid { max-height: 17vh; margin-block: 6px 10px; border-width: 4px; border-block-end-width: 12px; }
-  .finale.is-answered .polaroid { max-height: 68px; }
   .finale .recap { grid-template-columns: repeat(8, 29px); gap: 6px; }
   .finale .recap li { width: 29px; height: 29px; border-width: 2px; font-size: 16px; }
   .finale .recap i { width: 15px; height: 15px; font-size: 9px; line-height: 15px; }
-}
-/* Phones on their side: the photo sits next to the words */
-@media (max-height: 480px) and (min-width: 560px) {
-  .finale .polaroid, .finale.is-answered .polaroid { position: absolute; inset-block-start: 12px; inset-inline-start: max(16px, 50% - 340px); max-width: 170px; max-height: 130px; margin: 0; }
 }
 .finale .question { margin-top: 12px; font-weight: 700; }
 .finale .signature { margin-top: 4px; font-family: var(--display); font-size: 28px; line-height: 1.2; color: var(--title); }

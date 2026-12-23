@@ -79,7 +79,6 @@ const Post = (() => {
         '',
         '%dare',
       ],
-      invitePhoto: 'وفي صورة لينا سوا مستخبية في الآخر 📸',
       inviteEnd: 'دقيقة لعب، بتفتح على طول من غير تحميل ولا تسجيل:\n%link\n\n- %from',
       stepSay: { home: 'نلعب ولا أوصّل رسالة لحد؟', who: 'من مين لمين؟ والباقي عليّا', likes: 'إيه 4 حاجات مفضّلة عندك؟', hates: 'قفلنا! و4 ممنوعات؟', message: 'وأقول إيه في الآخر؟', link: 'الشنطة جاهزة، أطير؟ آه صح، مبطيرش' },
       stepTitle: { home: 'البطريق المرسال', who: 'مين لمين؟', likes: 'المفضّلات', hates: 'الممنوعات', message: 'الرسالة', link: 'اللينك جاهز' },
@@ -87,8 +86,6 @@ const Post = (() => {
       genderLabel: 'بنت ولا ولد؟', girl: 'بنت', boy: 'ولد',
       relationLabel: 'إنتو إيه لبعض؟', love: 'حبايب', friends: 'صحاب', siblings: 'إخوات', family: 'أهل', any: 'حاجة تانية',
       likesHelp: 'دي اللي المفروض تتلقّط وسط اللعب.', hatesHelp: 'دي اللي المفروض نهرب منها. اللي يلقّطها يتجمّد.', errPicks: 'محتاجين 4 حاجات.', picked: '%n من %all',
-      addPhoto: '📷 صورة ليكم سوا (اختياري)', removePhoto: 'شيل الصورة', photoBusy: 'بنحفظ الصورة..', photoAlt: 'صورتكم سوا',
-      photoNote: 'هتظهر في آخر اللعبة. بتتحفظ 30 يوم، وأي حد معاه اللينك يقدر يشوفها.', errPhoto: 'الصورة دي منفعتش. نجرّب واحدة تانية؟',
       suggest: 'اقتراح',
       messageLabel: 'رسالتك', askLabel: 'السؤال الأخير', askHelp: 'إجابته أيوه أو لأ، وزرار «لأ» بيتزحلق.',
       next: 'التالي', back: 'رجوع', finish: 'اللينك',
@@ -160,7 +157,6 @@ const Post = (() => {
         '',
         '%dare',
       ],
-      invitePhoto: 'And there is a photo of us hidden at the end 📸',
       inviteEnd: 'One minute to play, opens right away, nothing to install or sign up for:\n%link\n\n- %from',
       stepSay: { home: 'Shall we play, or do I deliver a message?', who: 'From who, to who? I will do the rest', likes: 'Which 4 things do you love?', hates: 'Locked! And 4 you can’t stand?', message: 'And what do I say at the end?', link: 'Time to fly! Oh, I can’t' },
       stepTitle: { home: 'The postal penguin', who: 'Who is it for?', likes: 'Things you love', hates: 'Things you can’t stand', message: 'The message', link: 'Your link is ready' },
@@ -168,8 +164,6 @@ const Post = (() => {
       genderLabel: 'Girl or boy?', girl: 'Girl', boy: 'Boy',
       relationLabel: 'What are you two?', love: 'In love', friends: 'Friends', siblings: 'Siblings', family: 'Family', any: 'Something else',
       likesHelp: 'These should be caught during the game.', hatesHelp: 'These should be dodged. Catching one freezes the penguin.', errPicks: 'Four things are needed.', picked: '%n of %all',
-      addPhoto: '📷 A photo of you two (optional)', removePhoto: 'Remove photo', photoBusy: 'Saving the photo..', photoAlt: 'The two of you',
-      photoNote: 'It appears at the end of the game. It is kept for 30 days, and anyone with the link can see it.', errPhoto: 'That photo did not work. Try another one?',
       suggest: 'Suggest',
       messageLabel: 'Your message', askLabel: 'The last question', askHelp: 'Answered with yes or no, and the No button is slippery.',
       next: 'Next', back: 'Back', finish: 'Get the link',
@@ -283,7 +277,7 @@ const Post = (() => {
   const readyLines = ({ lang, relation, gender }, list) => RELATION_TEXT[lang][relation][list].map(line => fill(line, gender));
 
   /* =====================================================================
-     The card travels inside the link, after the #, so its words never reach a server
+     The card travels inside the link, after the #, so it never reaches a server
      ===================================================================== */
   const LIMIT = { name: 20, message: 200, ask: 80 };
   const SEPARATOR = '\u001f', PREFIX = '#m=', END = 'z';     // END shows that the link was not cut short
@@ -313,22 +307,22 @@ const Post = (() => {
     return out;
   }
 
-  /* The fields: a head (version, language, relationship, gender, likes, hates), both names, message, last question, photo.
+  /* The fields: a head (version, language, relationship, gender, likes, hates), both names, message, last question.
      A ready-made line is stored as its position and a typed one as "=text", which keeps most links short. */
   function toHash(card) {
     const line = (list, text) => { const at = readyLines(card, list).indexOf(text); return at < 0 ? `=${text}` : at; };
     const head = `3${card.lang[0]}${RELATIONS.indexOf(card.relation)}${card.gender}${card.likes}${card.hates}`;
-    return PREFIX + pack([head, card.from, card.to, line('messages', card.message), line('asks', card.ask), card.photo || ''].join(SEPARATOR)) + END;
+    return PREFIX + pack([head, card.from, card.to, line('messages', card.message), line('asks', card.ask)].join(SEPARATOR)) + END;
   }
 
   function readFields(fields) {
     if (fields[0] === '2') {                                   // links sent before December 24, 2026
       const [, lang, relation, gender, from, to, message, ask, likes, hates] = fields;
-      return { lang, relation, gender, from, to, message, ask, likes, hates, photo: '' };
+      return { lang, relation, gender, from, to, message, ask, likes, hates };
     }
-    const [head, from, to, message, ask, photo] = fields;
+    const [head, from, to, message, ask] = fields;
     if (head[0] !== '3') return null;
-    const card = { lang: { a: 'ar', e: 'en' }[head[1]], relation: RELATIONS[head[2]], gender: head[3], from, to, photo };
+    const card = { lang: { a: 'ar', e: 'en' }[head[1]], relation: RELATIONS[head[2]], gender: head[3], from, to };
     const picks = head.slice(4), line = (list, text) => text[0] === '=' ? text.slice(1) : readyLines(card, list)[text];
     return { ...card, likes: picks.slice(0, picks.length / 2), hates: picks.slice(picks.length / 2), message: line('messages', message), ask: line('asks', ask) };
   }
@@ -341,7 +335,6 @@ const Post = (() => {
       if (!TEXT[card.lang] || !RELATIONS.includes(card.relation) || !['m', 'f'].includes(card.gender)) return null;
       const picks = [...card.likes, ...card.hates];
       if (!card.likes || card.likes.length !== card.hates.length || picks.length > PICKS * 2 || new Set(picks).size !== picks.length || !picks.every(thing)) return null;
-      if (card.photo && !isPhoto(card.photo)) return null;
       for (const [name, max] of [['from', 'name'], ['to', 'name'], ['message', 'message'], ['ask', 'ask']]) {
         card[name] = clean(card[name] ?? '', LIMIT[max]);
         if (!card[name]) return null;
@@ -350,14 +343,9 @@ const Post = (() => {
     } catch { return null; }
   }
 
-  // Photos live on the server (api/photo.js), the link only carries their id
-  const PHOTOS = 'api/photo';
-  const isPhoto = id => /^[\w-]{12}$/.test(id);
-  const photoUrl = id => `${PHOTOS}?id=${id}`;
-
   function toInvite(card, link) {
     const t = words(card.lang, card.relation), emoji = [...card.likes, ...card.hates].sort().map(id => thing(id).emoji).join(' ');
-    return [...t.invite, ...(card.photo ? [t.invitePhoto] : []), t.inviteEnd]
+    return [...t.invite, t.inviteEnd]
       .map(line => fill(line, card.gender, { ...card, link, things: emoji, dare: fill(t.dare, card.gender) })).join('\n');
   }
 
@@ -380,5 +368,5 @@ const Post = (() => {
     return done;
   }
 
-  return { SUPPORT, TEXT, RELATION_TEXT, RELATIONS, THINGS, PICKS, LIMIT, words, fill, readyLines, clean, thing, thingId, PHOTOS, isPhoto, photoUrl, toHash, fromHash, toInvite, toChallenge, fromChallenge, whatsapp, copy };
+  return { SUPPORT, TEXT, RELATION_TEXT, RELATIONS, THINGS, PICKS, LIMIT, words, fill, readyLines, clean, thing, thingId, toHash, fromHash, toInvite, toChallenge, fromChallenge, whatsapp, copy };
 })();
