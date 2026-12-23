@@ -74,6 +74,7 @@
   let decided = 0;                     // how many of them were caught or dodged so far
   let solo = null;                     // quick play: { score, lives, pace }
   let wiped = new Set(), wipeCols = 12, wipeRows = 12;
+  let paused = false, countdown = 0;         // countdown: 3, 2, 1 while a paused game is about to go on
   let bubbleTimer = 0, clearing = false;     // clearing: empty the sky after this frame
   const pointer = { x: -999, y: -999, vx: 0, seen: false };
 
@@ -179,19 +180,30 @@
 
   function showMode() {
     document.documentElement.dataset.mode = mode;
-    $('modeBtn').setAttribute('aria-pressed', mode === 'dark');
     document.querySelector('meta[name="theme-color"]').content = view.sky[0];
   }
 
-  /* ---------- Pulling the moon or the sun switches between night and day ---------- */
-  // x, y: how far it hangs from its place.  held: { id, x, y, moved, done } while a finger has it
-  const pull = { x: 0, y: 0, vx: 0, vy: 0, held: null, used: false, hint: 3 };
-  const orbHome = () => [W * .2, H * .19];
+  /* ---------- The moon or the sun swings on a cord: a tap or a pull switches night and day ---------- */
+  // x, y: how far it was pulled from its place.  swing, beat: size (radians) and progress of the swinging
+  // held: { id, x, y, fromX, fromY, moved, done } while a finger has it
+  const pull = { x: 0, y: 0, vx: 0, vy: 0, swing: 0, beat: 0, held: null, used: false };
+  const CORD = () => [W * .2, H * .19];                        // where the cord hangs from, and how long it is
 
-  // Low sheets lift the pyramids in front of it, and the frost hides it
+  function orbAt() {
+    const [x, length] = CORD(), angle = pull.swing * Math.sin(pull.beat);
+    return [x + Math.sin(angle) * length + pull.x, Math.cos(angle) * length + pull.y];
+  }
+
+  // Low sheets lift the pyramids  // Low sheets lift the pyramids in front of it, and the frost hides it
   function onOrb(e) {
-    const [x, y] = orbHome();
-    return phase !== 'frost' && y < ground - H * .15 && Math.hypot(e.clientX - x - pull.x, e.clientY - y - pull.y) < Math.max(34, orbArt.r * 1.3);
+    const [x, y] = orbAt();
+    return phase !== 'frost' && CORD()[1] < ground - H * .15 && Math.hypot(e.clientX - x, e.clientY - y) < Math.max(36, orbArt.r * 1.4);
+  }
+
+  function grabOrb(e) {
+    const [x, y] = orbAt(), [homeX, homeY] = CORD();
+    Object.assign(pull, { x: x - homeX, y: y - homeY, vx: 0, vy: 0, swing: 0 });      // the hand stops the swinging
+    pull.held = { id: e.pointerId, x: e.clientX, y: e.clientY, fromX: pull.x, fromY: pull.y, moved: 0 };
   }
 
   function dragOrb(e) {
@@ -199,8 +211,8 @@
     if (e.pointerId !== held.id || held.done) return;
     const dx = e.clientX - held.x, dy = e.clientY - held.y;
     held.moved = Math.max(held.moved, Math.hypot(dx, dy));
-    pull.x = clamp(dx * .35, -30 * unit, 30 * unit);
-    pull.y = dy > 0 ? dy : dy * .2;
+    pull.x = held.fromX + clamp(dx * .35, -30 * unit, 30 * unit);
+    pull.y = held.fromY + (dy > 0 ? dy : dy * .2);
     if (dy > 70 * unit) { held.done = true; flipMode(); }        // click! it jumps back up, and the finger does nothing until lifted
   }
 
@@ -214,8 +226,10 @@
 
   function updateOrb(dt) {
     if (pull.held && !pull.held.done) return;
-    pull.hint -= dt;
-    if (pull.hint < 0) { pull.hint = 5; if (!calm && !pull.used && phase === 'setup') pull.vy += 170 * unit; }
+    // Wide swings invite the first touch, then it only sways
+    const wide = calm ? 0 : phase === 'play' ? .08 : pull.used ? .12 : .25;
+    pull.swing = follow(pull.swing, wide, 1.2, dt);
+    pull.beat += dt * 2.7;
     for (const [at, v] of [['x', 'vx'], ['y', 'vy']]) {
       pull[v] += (-170 * pull[at] - 9 * pull[v]) * dt;
       pull[at] += pull[v] * dt;
@@ -223,10 +237,12 @@
   }
 
   function drawOrb({ art, half, r }) {
-    const [x0, y0] = orbHome(), x = x0 + pull.x, y = y0 + pull.y;
+    const [x0] = CORD(), [x, y] = orbAt(), angle = Math.atan2(x - x0, y);
     ctx.strokeStyle = mode === 'dark' ? 'rgb(255 243 214 / .45)' : 'rgb(255 255 255 / .75)'; ctx.lineWidth = 1.6 * unit;
-    ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x, y - r); ctx.stroke();
-    ctx.drawImage(art, x - half, y - half, half * 2, half * 2);
+    ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x - Math.sin(angle) * r, y - Math.cos(angle) * r); ctx.stroke();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-angle);
+    ctx.drawImage(art, -half, -half, half * 2, half * 2);
+    ctx.restore();
   }
 
   function flipMode() {
@@ -770,6 +786,43 @@
     items = [];
   }
 
+  /* ---------- Pause ---------- */
+  function pauseGame() {
+    if (phase !== 'play' || $('pause').open) return;
+    stopPause();
+    paused = true;
+    pull.held = null; pointer.seen = false;
+    $('pause').showModal();
+  }
+
+  function stopPause() {
+    clearTimeout(pauseGame.timer);
+    paused = false; countdown = 0;
+    $('countdown').hidden = true;
+    $('pause').close();
+  }
+
+  // Fingers need a moment to get back to the penguin
+  function countIn(n) {
+    if (!n) { stopPause(); return; }
+    countdown = n;
+    $('countdown').textContent = n;
+    $('countdown').hidden = false;
+    sound.bell(NOTE.C);
+    pauseGame.timer = setTimeout(() => countIn(n - 1), 550);
+  }
+
+  function showPause() {
+    const t = words();
+    $('pauseBtn').setAttribute('aria-label', t.pause);
+    $('pauseTitle').textContent = t.pauseTitle;
+    $('pauseText').textContent = t.pauseText;
+    $('resumeBtn').textContent = tell(t.resume);
+    $('restartBtn').textContent = t.restart;
+    $('leaveBtn').textContent = t.home;
+    $('leaveBtn').hidden = Boolean(card);
+  }
+
   /* ---------- Quick play: three lives, faster and faster ---------- */
   function startSolo() {
     Setup.close();
@@ -1104,9 +1157,8 @@
     $('langBtn').textContent = t.otherLang;
     $('langBtn').lang = lang === 'ar' ? 'en' : 'ar';
     $('soundBtn').setAttribute('aria-label', t.sound);
-    $('modeBtn').setAttribute('aria-label', t.darkMode);
     say(null);
-    showSupport();
+    showSupport(); showPause();
     Setup.translate(lang);
     if (phase === 'over') showOver();
     if (!card) return;
@@ -1579,7 +1631,8 @@
   let last = 0;
   function frame(now) {
     document.documentElement.toggleAttribute('data-playing', phase === 'play' || phase === 'star');
-    const dt = Math.min((now - last) / 1000 || 0, .04);
+    $('pauseBtn').hidden = phase !== 'play';
+    const dt = paused ? 0 : Math.min((now - last) / 1000 || 0, .04);
     last = now; time += dt;
 
     ground = follow(ground, groundGoal, 3.4, dt);
@@ -1651,7 +1704,12 @@
      12. Input: mouse hover, touch, keyboard, phone tilt
      ===================================================================== */
   function onMove(e) {
+    if (paused) {                            // only the countdown lets the finger call the penguin back
+      if (countdown) hero.goal = clamp(e.clientX, ...playZone());
+      return;
+    }
     if (pull.held) { dragOrb(e); return; }
+    scene.style.cursor = onOrb(e) ? 'grab' : '';
     const arriving = !pointer.seen && e.pointerType === 'mouse';     // mouse just entered: do not wipe yet
     const from = pointer.seen ? [pointer.x, pointer.y] : [e.clientX, e.clientY];
     const dx = e.clientX - from[0];
@@ -1669,7 +1727,8 @@
   addEventListener('pointermove', onMove);
   addEventListener('pointerdown', e => {
     if (e.target.closest?.('button, a, form, dialog')) return;
-    if (onOrb(e)) { pull.held = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; pull.vx = pull.vy = 0; return; }
+    if (paused) { onMove(e); return; }
+    if (onOrb(e)) { grabOrb(e); return; }
     if (e.pointerType !== 'mouse') pointer.seen = false;     // a new finger must not draw a line from the last one
     onMove(e);
     crackIce(1);
@@ -1691,6 +1750,11 @@
 
   addEventListener('keydown', e => {
     sound.unlock();
+    if ((e.key === 'Escape' || e.code === 'KeyP') && !$('pause').open) {
+      pauseGame();
+      if (paused) e.preventDefault();          // or the same Escape would close it again
+    }
+    if (paused) return;
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!step || (phase !== 'play' && phase !== 'star')) return;
     e.preventDefault();
@@ -1709,7 +1773,14 @@
   $('yesBtn').addEventListener('click', sayYes);
   $('againBtn').addEventListener('click', () => reset());
   $('retryBtn').addEventListener('click', startSolo);
-  $('homeBtn').addEventListener('click', () => { reset(); openSetup(); });
+  const goHome = () => { reset(); openSetup(); };
+  $('homeBtn').addEventListener('click', goHome);
+  $('pauseBtn').addEventListener('click', pauseGame);
+  $('resumeBtn').addEventListener('click', () => $('pause').close());
+  $('restartBtn').addEventListener('click', () => { stopPause(); if (solo) startSolo(); else reset(); });
+  $('leaveBtn').addEventListener('click', () => { stopPause(); goHome(); });
+  $('pause').addEventListener('close', () => { if (paused) countIn(3); });      // also reached with Escape or the back gesture
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
   $('makeOwn').addEventListener('click', makeOwn);
   $('copyReply').addEventListener('click', async e => {
     const button = e.currentTarget;
@@ -1742,7 +1813,6 @@
     changeScenery(world, next);
     if (phase === 'frost' && wiped.size < 12) paintFrost();
   }
-  $('modeBtn').addEventListener('click', flipMode);
   prefersDark.addEventListener?.('change', e => { if (!savedMode()) setMode(e.matches ? 'dark' : 'light'); });
   addEventListener('resize', layout);
 

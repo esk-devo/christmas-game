@@ -13,7 +13,7 @@ const Post = (() => {
 
   const TEXT = {
     ar: {
-      title: 'البطريق المرسال', otherLang: 'English', sound: 'الصوت', darkMode: 'الوضع الليلي',
+      title: 'البطريق المرسال', otherLang: 'English', sound: 'الصوت',
 
       /* ---------- Playing ---------- */
       hint: 'الشباك متلّج. امسح{|ي}ه بإيدك وشوف{|ي} مين واقف برّه', melt: 'سيّح{|ي} التلج كله',
@@ -47,6 +47,9 @@ const Post = (() => {
       replyYes: '%ask أيوه!',
       replyDodge: ['من أول مرة كمان.', 'بعد ما زرار «لأ» هرب مني مرة.', 'بعد ما زرار «لأ» هرب مني مرتين.', 'بعد ما زرار «لأ» هرب مني %n مرات.'],
 
+      pause: 'إيقاف اللعبة', pauseTitle: 'استراحة قصيرة', pauseText: 'كل حاجة واقفة مكانها، حتى الشبشب.',
+      resume: 'كمّل{|ي} اللعب', restart: 'من الأول',
+
       /* ---------- Quick play ---------- */
       soloHow: 'لقّط الزينة واهرب من الشبشب!',
       hit: ['آي! شبشب طاير', 'ده شبشب أمي، عارف صوته', 'في وشي؟!'],
@@ -69,17 +72,6 @@ const Post = (() => {
       /* ---------- Making a card ---------- */
       play: 'العب دلوقتي', playTarget: 'قبول التحدي', send: 'رسالة لحد', homeTarget: 'وصلك تحدي: %n نقطة. نكسره؟',
       cardSays: 'البطريق هيقول:', shuffle: 'كلام تاني', customize: 'أكتب بنفسي',
-      /* The WhatsApp message. %dare comes from the relationship, %things are the picked emoji in mixed order. */
-      invite: [
-        'يا %to، في بطريق متلّج واقف ورا شباكك 🐧❄️',
-        'معاه رسالة مني، ومش راضي يسلّمها غير لما تثبت{|ي} إنك عارف{|ا}ني بجد.',
-        '',
-        'أنهي من دول بحبه، وأنهي بكرهه؟',
-        '%things',
-        '',
-        '%dare',
-      ],
-      inviteEnd: 'دقيقة لعب، بتفتح على طول من غير تحميل ولا تسجيل:\n%link\n\n- %from',
       stepSay: { home: 'نلعب ولا أوصّل رسالة لحد؟', who: 'من مين لمين؟ والباقي عليّا', likes: 'إيه 4 حاجات مفضّلة عندك؟', hates: 'قفلنا! و4 ممنوعات؟', message: 'وأقول إيه في الآخر؟', link: 'الشنطة جاهزة، أطير؟ آه صح، مبطيرش' },
       stepTitle: { home: 'البطريق المرسال', who: 'مين لمين؟', likes: 'المفضّلات', hates: 'الممنوعات', message: 'الرسالة', link: 'اللينك جاهز' },
       fromLabel: 'اسمك', toLabel: 'الرسالة لمين؟',
@@ -97,7 +89,7 @@ const Post = (() => {
       broken: 'اللينك ده وصل ناقص. محتاج يتبعت تاني.',
     },
     en: {
-      title: 'The postal penguin', otherLang: 'عربي', sound: 'Sound', darkMode: 'Dark mode',
+      title: 'The postal penguin', otherLang: 'عربي', sound: 'Sound',
 
       hint: 'The window froze. Wipe it with your hand and see who is outside', melt: 'Melt all the ice',
       progress: '%n of %all hung',
@@ -128,6 +120,9 @@ const Post = (() => {
       replyYes: '%ask Yes!',
       replyDodge: ['On the first try, too.', 'After the No button ran away once.', 'After the No button ran away twice.', 'After the No button ran away %n times.'],
 
+      pause: 'Pause the game', pauseTitle: 'A short break', pauseText: 'Everything stopped where it was, even the flip-flops.',
+      resume: 'Keep playing', restart: 'Start over',
+
       soloHow: 'Catch the ornaments, dodge the flip-flops!',
       hit: ['Ouch! Flying flip-flop', 'That is my mum’s, I know the sound', 'In the face?!'],
       drop: ['Dropped it!', 'That was an easy one', 'Mum loved that one'],
@@ -148,16 +143,6 @@ const Post = (() => {
 
       play: 'Play now', playTarget: 'Accept the challenge', send: 'Message someone', homeTarget: 'You have been challenged: %n points. Shall we?',
       cardSays: 'The penguin will say:', shuffle: 'Something else', customize: 'Write my own',
-      invite: [
-        '%to, there is a frozen penguin outside your window 🐧❄️',
-        'It has a message from me, but it will not hand it over until you prove you really know me.',
-        '',
-        'Which of these do I love, and which can I not stand?',
-        '%things',
-        '',
-        '%dare',
-      ],
-      inviteEnd: 'One minute to play, opens right away, nothing to install or sign up for:\n%link\n\n- %from',
       stepSay: { home: 'Shall we play, or do I deliver a message?', who: 'From who, to who? I will do the rest', likes: 'Which 4 things do you love?', hates: 'Locked! And 4 you can’t stand?', message: 'And what do I say at the end?', link: 'Time to fly! Oh, I can’t' },
       stepTitle: { home: 'The postal penguin', who: 'Who is it for?', likes: 'Things you love', hates: 'Things you can’t stand', message: 'The message', link: 'Your link is ready' },
       fromLabel: 'Your name', toLabel: 'Who is it for?',
@@ -184,31 +169,31 @@ const Post = (() => {
     ar: {
       love: {
         greeting: 'يا حبيب{ي|تي}',
-        dare: 'اللي بيحب بجد بيجيبها 100% 😏',
+        invite: '%to، بعتلك بطريق معاه كلمة مني ❤️\nبس مش هيقولهالك غير لو عارف{|ا}ني بجد 😏',
         asks: ['هتفضل{|ي} تحب{|ي}ني السنة الجاية كمان؟', 'نتجوز؟', 'وحشتك؟', 'الخروجة الجاية على مزاجي؟'],
         messages: ['وجودك هو الدفا اللي في أيامي، حتى لو الهرم نفسه تلّج.', 'لو الدنيا كلها تلّجت، كفاية عليا إيدك.', 'كل يوم معاك{|ي} أحلى من اللي قبله، وده مش كلام بطاريق.'],
       },
       friends: {
         greeting: 'يا صاحب{ي|تي}',
-        dare: 'اللي يجيب أقل من 50% العشا عليه 😏',
+        invite: '%to، فاكر{|ة} نفسك عارف{|ا}ني؟ 😏\nالبطريق ده هيكشفك، واللي يخسر يعزم 🐧',
         asks: ['هتفضل{|ي} مستحمل{|ا}ني السنة الجاية كمان؟', 'العشا الجاي على حسابك؟', 'أنا رقم واحد في صحابك؟', 'معترف{|ة} إني كنت صح؟'],
         messages: ['الدنيا برد بس صحبتك مدفّياها. ومتتعوّد{|ي}ش على الكلام ده.', 'لو الهرم تلّج ووقع، هتلاقيني جنبك بصوّر وبضحك.', 'شكراً إنك مستحمل{|ة} كل ده. المرتب مش هيزيد.'],
       },
       siblings: {
         greeting: 'يا {أخويا|أختي}',
-        dare: 'لو وقعت{|ي} في حاجة، الريموت معايا أسبوع 😏',
+        invite: '%to، جبت بطريق يشوف مين فينا فاهم التاني 😂\nلو وقعت{|ي}، الريموت معايا أسبوع 🐧',
         asks: ['هتبطّل{|ي} تاخد{|ي} حاجتي؟', 'الريموت معايا النهارده؟', 'ماما بتحبني أكتر؟', 'هتعمل{|ي}لي شاي؟'],
         messages: ['بنتخانق كل يوم، بس محدش غيري يزعّلك.', 'لو الهرم تلّج، هقول لماما إن إنت{|ي} السبب.', 'شكراً إنك موجود{|ة}. بس رجّع{|ي} الشاحن.'],
       },
       family: {
         greeting: 'يا غالي{|ة}',
-        dare: 'محدش هيجيبها 100% غيرك{|ي} ❤️',
+        invite: '%to، بعتلك بطريق مخصوص يسلّم عليك{|ي} ❤️\nمعاه رسالة مني، بس هيسألك الأول أنا بحب إيه 🐧',
         asks: ['هتفضل{|ي} تدعيلي؟', 'هناكل محشي الجمعة الجاية؟', 'وحشتك؟', 'أنا رقم واحد عندك؟'],
         messages: ['البيت دفا عشان إنت{|ي} فيه، حتى لو الهرم نفسه تلّج.', 'شكراً على كل مرة قلت{|ي}لي فيها «البس تقيل».', 'مهما الدنيا بردت، لمّتنا بتدفّيها.'],
       },
       any: {
         greeting: 'العزيز{|ة}',
-        dare: 'كل غلطة بتجمّد البطريق أكتر 🧊',
+        invite: '%to، في بطريق واقف ورا شباكك ومعاه رسالة مني 🐧\nومش ناوي يمشي غير لما تفتح{|ي}له 😅',
         asks: ['نتقابل قريب؟', 'القهوة الجاية على حسابك؟', 'الهدية وصلت لقلبك؟', 'البطريق شاطر؟'],
         messages: ['الدنيا برد، فقلت أبعت بطريق يطمّن عليك{|ي}.', 'كلمة صغيرة من ورا الشباك: وجودك فارق.', 'لو الهرم نفسه تلّج، برضه هفتكرك.'],
       },
@@ -216,31 +201,31 @@ const Post = (() => {
     en: {
       love: {
         greeting: 'My love,',
-        dare: 'True love scores 100% 😏',
+        invite: '%to, I sent you a penguin with a few words from me ❤️\nIt only talks if you really know me 😏',
         asks: ['Will you still love me next year too?', 'Marry me?', 'Did you miss me?', 'Do I pick our next date?'],
         messages: ['You are the warm part of my days, even if the pyramids themselves freeze over.', 'If the whole world froze, your hand would be enough.', 'Every day with you beats the one before, and that is not just penguin talk.'],
       },
       friends: {
         greeting: 'My friend,',
-        dare: 'Under 50% and dinner is on you 😏',
+        invite: '%to, think you know me? 😏\nThis penguin will find out, and the loser buys dinner 🐧',
         asks: ['Will you still put up with me next year?', 'Is the next dinner on you?', 'Am I your best friend?', 'Do you admit I was right?'],
         messages: ['It is cold out, but you make it warmer. Do not get used to me saying that.', 'If the pyramids freeze and fall over, I will be next to you, filming and laughing.', 'Thank you for putting up with all this. There is no raise coming.'],
       },
       siblings: {
         greeting: 'Dear {brother|sister},',
-        dare: 'One mistake and I get the remote for a week 😏',
+        invite: '%to, I got a penguin to settle which of us knows the other better 😂\nOne mistake and the remote is mine for a week 🐧',
         asks: ['Will you stop taking my things?', 'Do I get the remote today?', 'Am I mum’s favourite?', 'Will you make me tea?'],
         messages: ['We fight every day, but nobody else gets to upset you.', 'If the pyramids freeze, I am telling mum it was you.', 'Thank you for being here. Now give my charger back.'],
       },
       family: {
         greeting: 'My dear,',
-        dare: 'Nobody but you can get 100% ❤️',
+        invite: '%to, I sent a penguin just to say hello to you ❤️\nIt has a message from me, but first it wants to know what I like 🐧',
         asks: ['Will you keep me in your prayers?', 'Are we eating together on Friday?', 'Did you miss me?', 'Am I your favourite?'],
         messages: ['Home is warm because you are in it, even if the pyramids freeze.', 'Thank you for every time you told me to dress warm.', 'However cold it gets, being together warms it up.'],
       },
       any: {
         greeting: 'Dear',
-        dare: 'Every mistake freezes the penguin a bit more 🧊',
+        invite: '%to, there is a penguin at your window with a message from me 🐧\nIt is not leaving until you open 😅',
         asks: ['Shall we meet soon?', 'Is the next coffee on you?', 'Did this make you smile?', 'Did the penguin do well?'],
         messages: ['It is cold out, so I sent a penguin to check on you.', 'A small word from behind the window: you matter.', 'Even if the pyramids freeze, I will still think of you.'],
       },
@@ -343,11 +328,8 @@ const Post = (() => {
     } catch { return null; }
   }
 
-  function toInvite(card, link) {
-    const t = words(card.lang, card.relation), emoji = [...card.likes, ...card.hates].sort().map(id => thing(id).emoji).join(' ');
-    return [...t.invite, t.inviteEnd]
-      .map(line => fill(line, card.gender, { ...card, link, things: emoji, dare: fill(t.dare, card.gender) })).join('\n');
-  }
+  // The WhatsApp message: two lines in the sender's own voice, then the link
+  const toInvite = (card, link) => `${fill(RELATION_TEXT[card.lang][card.relation].invite, card.gender, card)}\n\n${link}`;
 
   // A quick-play challenge only carries the score to beat and the language
   const toChallenge = (score, lang) => `#c=${score}-${lang}`;

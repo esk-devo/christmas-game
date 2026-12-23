@@ -39,11 +39,8 @@
     <button id="langBtn" type="button"></button>
     <div id="garland" class="garland" role="img"></div>
     <div id="hud" class="hud" role="img" hidden><b id="points"></b><span id="lives"></span></div>
-    <button id="modeBtn" type="button" aria-pressed="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path class="to-dark" d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z" fill="currentColor"/>
-        <path class="to-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>
-      </svg>
+    <button id="pauseBtn" type="button" hidden>
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg>
     </button>
     <button id="soundBtn" type="button" aria-pressed="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -63,6 +60,7 @@
     </section>
 
     <p id="banner" class="banner" role="status"></p>
+    <p id="countdown" class="countdown" aria-hidden="true" hidden></p>
     <p id="bubble" class="bubble" role="status"></p>
     <button id="starBtn" class="star-btn" type="button" hidden></button>
 
@@ -175,7 +173,15 @@
       </div>
     </section>
 
-    <dialog id="support" class="support" aria-labelledby="supportTitle">
+    <dialog id="pause" class="box" aria-labelledby="pauseTitle">
+      <h2 id="pauseTitle"></h2>
+      <p id="pauseText"></p>
+      <button id="resumeBtn" class="btn btn--yes btn--big" type="button" autofocus></button>
+      <button id="restartBtn" class="btn btn--no btn--big" type="button"></button>
+      <button id="leaveBtn" class="btn btn--no btn--big" type="button"></button>
+    </dialog>
+
+    <dialog id="support" class="box" aria-labelledby="supportTitle">
       <h2 id="supportTitle"></h2>
       <p id="supportText"></p>
       <p id="supportNumber" class="support__number" dir="ltr"></p>

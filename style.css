@@ -66,8 +66,7 @@ button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
   font-weight: 700; font-size: 15px;
 }
 .bar svg { width: 22px; height: 22px; }
-#modeBtn { margin-inline-start: auto; }
-#modeBtn[aria-pressed="false"] .to-light, #modeBtn[aria-pressed="true"] .to-dark { display: none; }
+#langBtn { margin-inline-end: auto; }
 #soundBtn[aria-pressed="false"] .waves { display: none; }
 #soundBtn[aria-pressed="true"] .muted { display: none; }
 
@@ -150,6 +149,14 @@ button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
 }
 .banner.is-on { animation: banner 2.1s var(--slide); }
 @keyframes banner { 0% { opacity: 0; transform: scale(1.6); } 18%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-24px); } }
+
+/* 3, 2, 1 before a paused game moves again */
+.countdown {
+  position: fixed; z-index: 4; top: 24%; inset-inline: 0;
+  font-family: var(--display); font-size: clamp(90px, 30vw, 150px); line-height: 1.2;
+  color: #fff; text-align: center; text-shadow: 0 4px 24px rgb(10 14 40 / .65);
+  pointer-events: none;
+}
 
 /* ---------- Star button (sits on top of the canvas star) ---------- */
 .star-btn {
@@ -234,15 +241,15 @@ button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
 
 /* ---------- Support the game ---------- */
 .support-btn { min-height: 44px; margin-top: 6px; padding: 6px 14px; background: none; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
-.support {
+.box {
   width: min(90vw, 380px); margin: auto; padding: 20px;
   border: 0; border-radius: 20px; background: #fff7ea; color: var(--ink);
   text-align: center;
 }
-.support::backdrop { background: rgb(22 29 66 / .6); }
-.support h2 { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1.2; color: var(--berry); }
-.support p { margin-top: 8px; font-size: 16px; font-weight: 500; line-height: 1.5; }
-.support .support__number { font-size: 26px; font-weight: 700; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.box::backdrop { background: rgb(22 29 66 / .6); }
+.box h2 { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1.2; color: var(--berry); }
+.box p { margin-top: 8px; font-size: 16px; font-weight: 500; line-height: 1.5; }
+.box .support__number { font-size: 26px; font-weight: 700; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 
 /* ---------- Finale ---------- */
 .finale {
