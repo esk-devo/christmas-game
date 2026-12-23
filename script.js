@@ -57,14 +57,15 @@
   let phase = 'frost';                 // setup, then: frost > play > star > finale > done, or solo: play > over
   let time = 0, wind = 0, tilt = 0;
   let ground = 0, groundGoal = 0;      // y of the snow line
-  let skyArt, landArt, treeArt, crystalArt;
+  let skyArt, orbArt, landArt, treeArt, crystalArt;
   // Day or night: the player's last choice, otherwise whatever their device uses
   const MODE = 'penguin-mode', prefersDark = matchMedia('(prefers-color-scheme: dark)');
   const savedMode = () => { try { return localStorage.getItem(MODE); } catch { return null; } };
   let mode = savedMode() || (prefersDark.matches ? 'dark' : 'light');
   const lookOf = w => ({ ...w, ...w[mode] });
   let world = WORLDS[0], view = lookOf(world);
-  let leaving = null;                        // the scenery being faded out: { ground, sky, land, left }
+  let formLine = '';                         // what the penguin says about the form on screen
+  let leaving = null;                        // the scenery being faded out: { ground, sky, orb, land, left }
   let flash = 0, nextFlash = 4;              // lightning
   let tree, hero, mate, star;
   let snow = [], items = [], flying = [], hung = [], bits = [], drips = [];
@@ -163,13 +164,13 @@
   const GROUND = .84, HORIZON = .76;     // share of screen height while playing
 
   function paintWorld() {
-    skyArt = paintSky(); landArt = paintLand();
+    skyArt = paintSky(); orbArt = paintOrb(); landArt = paintLand();
     treeArt = paintTree(clamp(Math.min(H * .62, W * 1.04) * dpr, 300, 1300));
   }
 
   // Fades from the scenery on screen to another world, or to the other look of the same one
   function changeScenery(nextWorld, nextMode) {
-    leaving = { ground: view.ground, sky: skyArt, land: landArt, left: 1 };
+    leaving = { ground: view.ground, sky: skyArt, orb: orbArt, land: landArt, left: 1 };
     world = nextWorld; mode = nextMode;
     view = lookOf(world);
     paintWorld();
@@ -180,6 +181,63 @@
     document.documentElement.dataset.mode = mode;
     $('modeBtn').setAttribute('aria-pressed', mode === 'dark');
     document.querySelector('meta[name="theme-color"]').content = view.sky[0];
+  }
+
+  /* ---------- Pulling the moon or the sun switches between night and day ---------- */
+  // x, y: how far it hangs from its place.  held: { id, x, y, moved, done } while a finger has it
+  const pull = { x: 0, y: 0, vx: 0, vy: 0, held: null, used: false, hint: 3 };
+  const orbHome = () => [W * .2, H * .19];
+
+  // Low sheets lift the pyramids in front of it, and the frost hides it
+  function onOrb(e) {
+    const [x, y] = orbHome();
+    return phase !== 'frost' && y < ground - H * .15 && Math.hypot(e.clientX - x - pull.x, e.clientY - y - pull.y) < Math.max(34, orbArt.r * 1.3);
+  }
+
+  function dragOrb(e) {
+    const { held } = pull;
+    if (e.pointerId !== held.id || held.done) return;
+    const dx = e.clientX - held.x, dy = e.clientY - held.y;
+    held.moved = Math.max(held.moved, Math.hypot(dx, dy));
+    pull.x = clamp(dx * .35, -30 * unit, 30 * unit);
+    pull.y = dy > 0 ? dy : dy * .2;
+    if (dy > 70 * unit) { held.done = true; flipMode(); }        // click! it jumps back up, and the finger does nothing until lifted
+  }
+
+  function dropOrb(e) {
+    if (e.pointerId !== pull.held.id) return;
+    const tapped = e.type === 'pointerup' && pull.held.moved < 8;
+    pull.held = null;
+    // While playing only a real pull counts, a tap could be a finger looking for the penguin
+    if (tapped && phase !== 'play') { pull.vy = 420 * unit; flipMode(); }
+  }
+
+  function updateOrb(dt) {
+    if (pull.held && !pull.held.done) return;
+    pull.hint -= dt;
+    if (pull.hint < 0) { pull.hint = 5; if (!calm && !pull.used && phase === 'setup') pull.vy += 170 * unit; }
+    for (const [at, v] of [['x', 'vx'], ['y', 'vy']]) {
+      pull[v] += (-170 * pull[at] - 9 * pull[v]) * dt;
+      pull[at] += pull[v] * dt;
+    }
+  }
+
+  function drawOrb({ art, half, r }) {
+    const [x0, y0] = orbHome(), x = x0 + pull.x, y = y0 + pull.y;
+    ctx.strokeStyle = mode === 'dark' ? 'rgb(255 243 214 / .45)' : 'rgb(255 255 255 / .75)'; ctx.lineWidth = 1.6 * unit;
+    ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x, y - r); ctx.stroke();
+    ctx.drawImage(art, x - half, y - half, half * 2, half * 2);
+  }
+
+  function flipMode() {
+    pull.used = true;
+    setMode(mode === 'dark' ? 'light' : 'dark');
+    try { localStorage.setItem(MODE, mode); } catch { /* storage is off */ }
+    sound.crack(); buzz(20);
+    if (phase === 'setup' || phase === 'over' || (phase === 'play' && !hero.frozen && !items.some(it => it.kind === 'thing'))) {
+      say(mode === 'dark' ? 'nightLines' : 'dayLines', 1500);
+      if (phase === 'setup') { clearTimeout(pull.timer); pull.timer = setTimeout(() => { if (phase === 'setup') speak(formLine, 60000); }, 1500); }
+    }
   }
 
   function paintSky() {
@@ -199,19 +257,24 @@
 
     if (view.aurora) paintAurora(g, horizon);
     if (view.clouds) paintClouds(g);
-    if (view.orb === 'sun') paintSun(g);
-    if (view.orb === 'earth') paintEarth(g);
-    if (view.orb !== 'moon') return c;
-
-    // Crescent moon
-    const mr = 25 * unit, mx = W * .16 + 8, my = H * .17;
-    const moon = makeCanvas(mr * 2 * dpr, mr * 2 * dpr), m = moon.getContext('2d');
-    m.scale(dpr, dpr); m.fillStyle = '#fff3d6';
-    m.beginPath(); m.arc(mr, mr, mr, 0, TAU); m.fill();
-    m.globalCompositeOperation = 'destination-out';
-    m.beginPath(); m.arc(mr * 1.5, mr * .8, mr * .92, 0, TAU); m.fill();
-    g.drawImage(moon, mx - mr, my - mr, mr * 2, mr * 2);
+    if (view.orb === 'earth') paintRingedPlanet(g);
     return c;
+  }
+
+  // The moon, sun or earth is its own picture, because it hangs on a cord and can be pulled
+  function paintOrb() {
+    const r = { moon: 25, sun: 34, earth: 40 }[view.orb] * unit, half = r * (view.orb === 'moon' ? 1.1 : view.orb === 'sun' ? 5 : 2);
+    const c = makeCanvas(half * 2 * dpr, half * 2 * dpr), g = c.getContext('2d');
+    g.scale(dpr, dpr); g.translate(half, half);
+    ({ moon: paintMoon, sun: paintSun, earth: paintEarth })[view.orb](g, r);
+    return { art: c, half, r };
+  }
+
+  function paintMoon(g, r) {
+    g.fillStyle = '#fff3d6';
+    g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+    g.globalCompositeOperation = 'destination-out';
+    g.beginPath(); g.arc(r * .5, -r * .2, r * .92, 0, TAU); g.fill();
   }
 
   // Curtains of light: thin vertical strokes that follow a wave
@@ -242,28 +305,26 @@
     g.globalAlpha = 1;
   }
 
-  function paintSun(g) {
-    const x = W * .22, y = H * .2, r = 34 * unit;
-    const glow = g.createRadialGradient(x, y, 0, x, y, r * 5);
+  function paintSun(g, r) {
+    const glow = g.createRadialGradient(0, 0, 0, 0, 0, r * 5);
     glow.addColorStop(0, 'rgb(255 244 200 / .9)'); glow.addColorStop(.2, 'rgb(255 236 170 / .5)'); glow.addColorStop(1, 'rgb(255 236 170 / 0)');
-    g.fillStyle = glow; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#fff6d6'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+    g.fillStyle = glow; g.fillRect(-r * 5, -r * 5, r * 10, r * 10);
+    g.fillStyle = '#fff6d6'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
   }
 
-  function paintEarth(g) {
-    const x = W * .22, y = H * .2, r = 40 * unit;
-    g.save();
+  function paintEarth(g, r) {
     g.shadowColor = '#6fc3ff'; g.shadowBlur = 40 * dpr;
-    g.fillStyle = '#2f7fd6'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+    g.fillStyle = '#2f7fd6'; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
     g.shadowBlur = 0; g.clip();
     g.fillStyle = '#4fae62';
-    for (const [dx, dy, a, b] of [[-.35, -.3, .42, .3], [-.1, .35, .28, .42], [.55, .05, .3, .5]]) { g.beginPath(); g.ellipse(x + dx * r, y + dy * r, a * r, b * r, .4, 0, TAU); g.fill(); }
-    g.fillStyle = 'rgb(4 3 15 / .45)'; g.beginPath(); g.arc(x + r * .5, y + r * .35, r * 1.15, 0, TAU); g.arc(x - r * .25, y - r * .2, r * 1.15, 0, TAU, true); g.fill();
-    g.restore();
-    // A ringed planet far away
-    const px = W * .84, py = H * .3, p = 17 * unit;
-    g.fillStyle = '#e8a15a'; g.beginPath(); g.arc(px, py, p, 0, TAU); g.fill();
-    g.strokeStyle = '#f7d9a6'; g.lineWidth = 3 * unit; g.beginPath(); g.ellipse(px, py, p * 1.9, p * .5, -.35, -.3, Math.PI + .3); g.stroke();
+    for (const [dx, dy, a, b] of [[-.35, -.3, .42, .3], [-.1, .35, .28, .42], [.55, .05, .3, .5]]) { g.beginPath(); g.ellipse(dx * r, dy * r, a * r, b * r, .4, 0, TAU); g.fill(); }
+    g.fillStyle = 'rgb(4 3 15 / .45)'; g.beginPath(); g.arc(r * .5, r * .35, r * 1.15, 0, TAU); g.arc(-r * .25, -r * .2, r * 1.15, 0, TAU, true); g.fill();
+  }
+
+  function paintRingedPlanet(g) {
+    const x = W * .84, y = H * .3, r = 17 * unit;
+    g.fillStyle = '#e8a15a'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+    g.strokeStyle = '#f7d9a6'; g.lineWidth = 3 * unit; g.beginPath(); g.ellipse(x, y, r * 1.9, r * .5, -.35, -.3, Math.PI + .3); g.stroke();
   }
 
   // Alexandria: a rough sea and the Qaitbay citadel
@@ -976,7 +1037,7 @@
     Setup.start({
       ...options,
       onPlay: startSolo, best: readBest, target: challenge?.score,
-      onStep: line => { setGroundGoal(); hero.hop = 1; hero.goal = sceneryLeft(groundGoal); speak(line, 60000); },
+      onStep: line => { setGroundGoal(); hero.hop = 1; hero.goal = sceneryLeft(groundGoal); formLine = line; speak(line, 60000); },
       // Every pick hangs on the tree behind the form, dislikes frozen
       onPicks: (likes, hates) => {
         if (likes.length + hates.length > hung.length) { hero.hop = 1; sound.bell(NOTE.G); }
@@ -1522,6 +1583,7 @@
 
     ground = follow(ground, groundGoal, 3.4, dt);
     updateSnow(dt);
+    updateOrb(dt);
     updateTree(dt);
     updatePenguin(hero, dt, phase === 'play' || phase === 'star' ? 13 : 4);
     if (mate) { updatePenguin(mate, dt, 2.6); if (Math.abs(mate.x - mate.goal) < 46 * unit) { mate.slide = follow(mate.slide, 0, 6, dt); } }
@@ -1538,11 +1600,13 @@
 
     ctx.drawImage(skyArt, 0, 0, W, H);
     if (view.lightning) drawLightning(dt);
+    drawOrb(orbArt);
     ctx.drawImage(landArt, 0, ground - H * GROUND, W, H);
     if (leaving) {
       leaving.left -= dt / .9;
       ctx.globalAlpha = clamp(leaving.left, 0, 1);
       ctx.drawImage(leaving.sky, 0, 0, W, H);
+      drawOrb(leaving.orb);
       ctx.drawImage(leaving.land, 0, ground - H * GROUND, W, H);
       ctx.globalAlpha = 1;
     }
@@ -1586,6 +1650,7 @@
      12. Input: mouse hover, touch, keyboard, phone tilt
      ===================================================================== */
   function onMove(e) {
+    if (pull.held) { dragOrb(e); return; }
     const arriving = !pointer.seen && e.pointerType === 'mouse';     // mouse just entered: do not wipe yet
     const from = pointer.seen ? [pointer.x, pointer.y] : [e.clientX, e.clientY];
     const dx = e.clientX - from[0];
@@ -1603,6 +1668,7 @@
   addEventListener('pointermove', onMove);
   addEventListener('pointerdown', e => {
     if (e.target.closest?.('button, a, form, dialog')) return;
+    if (onOrb(e)) { pull.held = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }; pull.vx = pull.vy = 0; return; }
     if (e.pointerType !== 'mouse') pointer.seen = false;     // a new finger must not draw a line from the last one
     onMove(e);
     crackIce(1);
@@ -1612,7 +1678,11 @@
       burst(e.clientX, e.clientY, 9, 'snow');
     }
   });
-  const letGo = e => { sound.unlock(); if (e.pointerType !== 'mouse') { pointer.x = pointer.y = -999; pointer.seen = false; } };
+  const letGo = e => {
+    sound.unlock();
+    if (pull.held) dropOrb(e);
+    if (e.pointerType !== 'mouse') { pointer.x = pointer.y = -999; pointer.seen = false; }
+  };
   addEventListener('pointerup', letGo);
   addEventListener('pointercancel', letGo);
   addEventListener('click', () => sound.unlock());           // Safari only starts audio from a real tap
@@ -1671,10 +1741,7 @@
     changeScenery(world, next);
     if (phase === 'frost' && wiped.size < 12) paintFrost();
   }
-  $('modeBtn').addEventListener('click', () => {
-    setMode(mode === 'dark' ? 'light' : 'dark');
-    try { localStorage.setItem(MODE, mode); } catch { /* storage is off */ }
-  });
+  $('modeBtn').addEventListener('click', flipMode);
   prefersDark.addEventListener?.('change', e => { if (!savedMode()) setMode(e.matches ? 'dark' : 'light'); });
   addEventListener('resize', layout);
 

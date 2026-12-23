@@ -3,7 +3,7 @@
    at:     points needed to get there            land:  'pyramids' or 'sea'
    flake:  'snow', 'sand', 'rain' or 'star'      fall:  speed of the flakes     wind: sideways push on them
    push:   how far the wind moves falling ornaments     sway: how much they swing
-   sky:    four colours from top to horizon      orb:   'moon', 'sun', 'earth' or null
+   sky:    four colours from top to horizon      orb:   'moon', 'sun' or 'earth', the thing to pull
    hills / ground / caps / palms / sea: colours (caps: null = pyramids without snow)
    Dark ground must stay dark and light ground light: the forms are written on it. */
 const WORLDS = [
@@ -47,13 +47,13 @@ const WORLDS = [
     },
   },
   {
-    at: 150, land: 'sea', flake: 'rain', fall: 7, wind: -90, push: -60, sway: 40, palms: null, orb: null, stars: 0, lightning: true,
+    at: 150, land: 'sea', flake: 'rain', fall: 7, wind: -90, push: -60, sway: 40, palms: null, stars: 0, lightning: true,
     light: {
-      sky: ['#5f8197', '#87a7b9', '#b3cbd5', '#e2edf0'], clouds: '#6f8b9b', sea: ['#3f8296', '#74bcc4'], hills: ['#4d98a8', '#66b0ba'],
+      sky: ['#5f8197', '#87a7b9', '#b3cbd5', '#e2edf0'], orb: 'sun', clouds: '#6f8b9b', sea: ['#3f8296', '#74bcc4'], hills: ['#4d98a8', '#66b0ba'],
       ground: ['#f7ecd0', '#e0cda2'], tree: ['#12504a', '#338a78', '#f0fafc'],
     },
     dark: {
-      sky: ['#131c26', '#26343f', '#43586a', '#71889a'], clouds: '#1b2630', sea: ['#1b3c4c', '#2c6373'], hills: ['#1f4c5b', '#285a68'],
+      sky: ['#131c26', '#26343f', '#43586a', '#71889a'], orb: 'moon', clouds: '#1b2630', sea: ['#1b3c4c', '#2c6373'], hills: ['#1f4c5b', '#285a68'],
       ground: ['#5a5140', '#26231f'], tree: ['#0b302d', '#1f5c50', '#b4ced6'],
     },
   },
