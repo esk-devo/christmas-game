@@ -126,6 +126,16 @@ button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 3px; }
   transform: translateX(-50%);
 }
 
+/* ---------- Name of a new world ---------- */
+.banner {
+  position: fixed; z-index: 4; top: 17%; inset-inline: 16px;
+  font-family: var(--display); font-size: clamp(40px, 13vw, 84px); line-height: 1.15;
+  color: #fff; text-align: center; text-shadow: 0 4px 24px rgb(10 14 40 / .65);
+  opacity: 0; pointer-events: none;
+}
+.banner.is-on { animation: banner 2.1s var(--slide); }
+@keyframes banner { 0% { opacity: 0; transform: scale(1.6); } 18%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-24px); } }
+
 /* ---------- Star button (sits on top of the canvas star) ---------- */
 .star-btn {
   position: fixed; z-index: 4; top: 0; left: 0;

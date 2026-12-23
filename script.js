@@ -54,14 +54,16 @@
   let time = 0, wind = 0, tilt = 0;
   let ground = 0, groundGoal = 0;      // y of the snow line
   let skyArt, landArt, treeArt, crystalArt;
+  let world = WORLDS[0], leaving = null;     // leaving: the scenery being faded out, { world, sky, land, left }
+  let flash = 0, nextFlash = 4;              // lightning
   let tree, hero, mate, star;
   let snow = [], items = [], flying = [], hung = [], bits = [], drips = [];
   let caught = 0, spawnIn = 0, spawned = 0, lastX = 0, slippers = 0, dodges = 0;
   let asked = 0, streak = 0, answers = [], quiz = null;
   // answers: true or false for a question with a right answer, a name for a "which of us" question
-  let solo = null;                     // quick play: { score, lives }
+  let solo = null;                     // quick play: { score, lives, pace }
   let wiped = new Set(), wipeCols = 12, wipeRows = 12;
-  let bubbleTimer = 0;
+  let bubbleTimer = 0, clearing = false;     // clearing: empty the sky after this frame
   const pointer = { x: -999, y: -999, vx: 0, seen: false };
 
   /* =====================================================================
@@ -134,8 +136,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    skyArt = paintSky(); landArt = paintLand();
-    treeArt = paintTree(clamp(Math.min(H * .62, W * 1.04) * dpr, 300, 1300));
+    paintWorld();
     crystalArt = paintCrystal(64);
     setGroundGoal();
     ground = groundGoal;
@@ -151,21 +152,38 @@
 
   const GROUND = .84, HORIZON = .76;     // share of screen height while playing
 
+  function paintWorld() {
+    skyArt = paintSky(); landArt = paintLand();
+    treeArt = paintTree(clamp(Math.min(H * .62, W * 1.04) * dpr, 300, 1300));
+  }
+
+  function enterWorld(next) {
+    if (next === world) return;
+    leaving = { world, sky: skyArt, land: landArt, left: 1 };
+    world = next;
+    paintWorld();
+  }
+
   function paintSky() {
     const c = makeCanvas(W * dpr, H * dpr), g = c.getContext('2d');
     g.scale(dpr, dpr);
     const horizon = H * HORIZON;
 
     const sky = g.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#1b2766'); sky.addColorStop(.45, '#3f57ad');
-    sky.addColorStop(.78, '#b591c4'); sky.addColorStop(1, '#fcc9ae');
+    [0, .45, .78, 1].forEach((at, i) => sky.addColorStop(at, world.sky[i]));
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
 
-    for (let i = 0; i < W * H / 5200; i++) {
+    for (let i = 0; i < W * H / 5200 * world.stars; i++) {
       const y = Math.random() ** 1.6 * horizon * .7;
       g.fillStyle = `rgb(255 255 255 / ${rand(.25, .9) * (1 - y / horizon)})`;
       g.beginPath(); g.arc(rand(0, W), y, rand(.5, 1.5), 0, TAU); g.fill();
     }
+
+    if (world.aurora) paintAurora(g, horizon);
+    if (world.clouds) paintClouds(g);
+    if (world.light === 'sun') paintSun(g);
+    if (world.light === 'earth') paintEarth(g);
+    if (world.light !== 'moon') return c;
 
     // Crescent moon
     const mr = 25 * unit, mx = W * .16 + 8, my = H * .17;
@@ -176,6 +194,85 @@
     m.beginPath(); m.arc(mr * 1.5, mr * .8, mr * .92, 0, TAU); m.fill();
     g.drawImage(moon, mx - mr, my - mr, mr * 2, mr * 2);
     return c;
+  }
+
+  // Curtains of light: thin vertical strokes that follow a wave
+  function paintAurora(g, horizon) {
+    g.save(); g.globalCompositeOperation = 'screen';
+    world.aurora.forEach((color, k) => {
+      const base = horizon * (.42 + k * .13), shift = rand(0, TAU);
+      for (let x = -4; x < W + 4; x += 3) {
+        const y = base + Math.sin(x / W * 5 + shift) * H * .06 + Math.sin(x / W * 13 + shift * 2) * H * .02;
+        const tall = H * (.2 + .09 * Math.sin(x / W * 21 + shift));
+        const beam = g.createLinearGradient(0, y - tall, 0, y);
+        beam.addColorStop(0, `${color}00`); beam.addColorStop(.8, `${color}66`); beam.addColorStop(1, `${color}00`);
+        g.fillStyle = beam; g.fillRect(x, y - tall, 3.500, tall);
+      }
+    });
+    g.restore();
+  }
+
+  function paintClouds(g) {
+    g.fillStyle = world.clouds;
+    for (let i = 0; i < 16; i++) {
+      const x = rand(-.1, 1.1) * W, y = rand(-.02, .24) * H, r = rand(34, 74) * unit;
+      g.globalAlpha = rand(.35, .75);
+      g.beginPath();
+      for (const [dx, dy, s] of [[0, 0, 1], [-1, .25, .7], [1, .2, .75], [-1.8, .4, .45], [1.8, .4, .5]]) { g.moveTo(x + dx * r + r * s, y + dy * r); g.arc(x + dx * r, y + dy * r, r * s, 0, TAU); }
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+
+  function paintSun(g) {
+    const x = W * .22, y = H * .2, r = 34 * unit;
+    const glow = g.createRadialGradient(x, y, 0, x, y, r * 5);
+    glow.addColorStop(0, 'rgb(255 244 200 / .9)'); glow.addColorStop(.2, 'rgb(255 236 170 / .5)'); glow.addColorStop(1, 'rgb(255 236 170 / 0)');
+    g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#fff6d6'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  }
+
+  function paintEarth(g) {
+    const x = W * .22, y = H * .2, r = 40 * unit;
+    g.save();
+    g.shadowColor = '#6fc3ff'; g.shadowBlur = 40 * dpr;
+    g.fillStyle = '#2f7fd6'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+    g.shadowBlur = 0; g.clip();
+    g.fillStyle = '#4fae62';
+    for (const [dx, dy, a, b] of [[-.35, -.3, .42, .3], [-.1, .35, .28, .42], [.55, .05, .3, .5]]) { g.beginPath(); g.ellipse(x + dx * r, y + dy * r, a * r, b * r, .4, 0, TAU); g.fill(); }
+    g.fillStyle = 'rgb(4 3 15 / .45)'; g.beginPath(); g.arc(x + r * .5, y + r * .35, r * 1.15, 0, TAU); g.arc(x - r * .25, y - r * .2, r * 1.15, 0, TAU, true); g.fill();
+    g.restore();
+    // A ringed planet far away
+    const px = W * .84, py = H * .3, p = 17 * unit;
+    g.fillStyle = '#e8a15a'; g.beginPath(); g.arc(px, py, p, 0, TAU); g.fill();
+    g.strokeStyle = '#f7d9a6'; g.lineWidth = 3 * unit; g.beginPath(); g.ellipse(px, py, p * 1.9, p * .5, -.35, -.3, Math.PI + .3); g.stroke();
+  }
+
+  // Alexandria: a rough sea and the Qaitbay citadel
+  function paintSea(g, horizon) {
+    const top = H * .6;
+    const sea = g.createLinearGradient(0, top, 0, H * .86);
+    sea.addColorStop(0, '#2b5a6c'); sea.addColorStop(1, '#4a9aa6');
+    g.fillStyle = sea; g.fillRect(0, top, W, H - top);
+
+    const s = Math.min(W, 700) / 390, x = W * .5 - 150 * s, y = top + 10 * s;
+    const block = (bx, by, w, h, color) => {
+      g.fillStyle = color; g.fillRect(x + bx * s, y - (by + h) * s, w * s, h * s);
+      for (let i = 0; i < w / 8 - .5; i++) g.fillRect(x + (bx + i * 8) * s, y - (by + h + 4) * s, 4.500 * s, 4.500 * s);
+    };
+    g.fillStyle = '#59636a'; g.beginPath(); g.ellipse(x + 55 * s, y + 2 * s, 96 * s, 11 * s, 0, 0, TAU); g.fill();
+    block(-18, 0, 146, 22, '#b9ab8e'); block(16, 22, 80, 40, '#d2c4a3');
+    block(8, 0, 18, 72, '#c4b594'); block(88, 0, 18, 72, '#a89a7c'); block(42, 62, 26, 14, '#c4b594');
+    g.fillStyle = '#4e4a44';
+    g.beginPath(); g.roundRect(x + 48 * s, y - 20 * s, 15 * s, 20 * s, [8 * s, 8 * s, 0, 0]); g.fill();
+    for (const wx of [32, 53, 74]) g.fillRect(x + wx * s, y - 48 * s, 5 * s, 9 * s);
+
+    g.lineCap = 'round';
+    for (let i = 0; i < 46; i++) {
+      const t = Math.random(), wy = lerp(top + 16 * unit, H * .84, t), w = lerp(8, 40, t) * unit, wx = rand(0, W);
+      g.strokeStyle = `rgb(235 250 252 / ${rand(.25, .7)})`; g.lineWidth = lerp(1, 3, t) * unit;
+      g.beginPath(); g.moveTo(wx - w, wy); g.quadraticCurveTo(wx - w / 2, wy - w * .3, wx, wy); g.quadraticCurveTo(wx + w / 2, wy - w * .3, wx + w, wy); g.stroke();
+    }
   }
 
   function paintLand() {
@@ -212,15 +309,19 @@
         });
         g.fill();
       };
-      cap(cx - w / 2, '#ffffff', [.3, .25, .33, .24, .34, .27, .32]);
-      cap(cx + w / 2, '#cfdcf4', [.26, .32, .24, .34, .26, .33, .29]);
+      if (!world.caps) return;
+      cap(cx - w / 2, world.caps[0], [.3, .25, .33, .24, .34, .27, .32]);
+      cap(cx + w / 2, world.caps[1], [.26, .32, .24, .34, .26, .33, .29]);
     };
-    pyramid(W / 2 + base * .43, base * .4, '#dba995', '#94789f');
-    pyramid(W / 2 - base * .36, base * .6, '#e8b795', '#a07f9f');
-    pyramid(W / 2 + base * .22, base * .22, '#dfae98', '#9a7ca2');
+    if (world.land === 'sea') paintSea(g, horizon);
+    else {
+      pyramid(W / 2 + base * .43, base * .4, ...world.pyramids);
+      pyramid(W / 2 - base * .36, base * .6, ...world.pyramids);
+      pyramid(W / 2 + base * .22, base * .22, ...world.pyramids);
+    }
 
-    // Rolling snow behind the tree
-    [['#b9cbee', .75, 12, 1.5, .4], ['#d3e0f6', .79, 14, 1.1, 2.4]].forEach(([color, at, amp, freq, shift]) => {
+    // Rolling snow, sand or waves behind the tree
+    [[world.hills[0], .75, 12, 1.5, .4], [world.hills[1], .79, 14, 1.1, 2.4]].forEach(([color, at, amp, freq, shift]) => {
       g.fillStyle = color; g.beginPath(); g.moveTo(0, H);
       for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, H * at + Math.sin(x / W * Math.PI * 2 * freq + shift) * amp * unit);
       g.lineTo(W, H); g.fill();
@@ -229,17 +330,22 @@
     // Palm trees that did not expect the weather
     const palm = (x, y, s) => {
       g.save(); g.translate(x, y); g.scale(s, s); g.lineCap = 'round';
-      g.strokeStyle = '#4b4778'; g.lineWidth = 5;
+      g.strokeStyle = world.palms[0]; g.lineWidth = 5;
       g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-5, -34, 3, -66); g.stroke();
       for (let i = 0; i < 9; i++) {
         const a = Math.PI + i / 8 * Math.PI, dx = Math.cos(a) * 31, dy = Math.sin(a) * 15;
-        g.strokeStyle = '#3d4f78'; g.lineWidth = 4;
+        g.strokeStyle = world.palms[1]; g.lineWidth = 4;
         g.beginPath(); g.moveTo(3, -66); g.quadraticCurveTo(3 + dx * .6, -74 + dy * 1.5, 3 + dx, -55 + dy * .5); g.stroke();
-        g.strokeStyle = '#fff'; g.lineWidth = 2.4;
+        g.strokeStyle = world.palms[2]; g.lineWidth = 2.4;
         g.beginPath(); g.moveTo(3 + dx * .12, -69 + dy * .3); g.quadraticCurveTo(3 + dx * .55, -76 + dy * 1.4, 3 + dx * .8, -63 + dy * .8); g.stroke();
       }
       g.restore();
     };
+    if (world.craters) {
+      g.fillStyle = 'rgb(40 30 80 / .28)';
+      for (let i = 0; i < 12; i++) { const r = rand(6, 20) * unit; g.beginPath(); g.ellipse(rand(0, W), H * rand(.79, .85), r, r * .3, 0, 0, TAU); g.fill(); }
+    }
+    if (!world.palms) return c;
     palm(W / 2 - base * .44, H * .775, .8 * unit);
     palm(W / 2 - base * .36, H * .79, 1.05 * unit);
     palm(W / 2 + base * .42, H * .785, .95 * unit);
@@ -285,7 +391,7 @@
       g.save();
       g.shadowColor = 'rgb(3 28 34 / .55)'; g.shadowBlur = h * .02; g.shadowOffsetY = h * .012;
       const fill = g.createLinearGradient(0, top, 0, bottom + h * .04);
-      fill.addColorStop(0, '#0f4742'); fill.addColorStop(1, '#238069');
+      fill.addColorStop(0, world.tree[0]); fill.addColorStop(1, world.tree[1]);
       g.fillStyle = fill; g.fill(shape);
       g.restore();
 
@@ -295,13 +401,13 @@
       for (let n = 0; n < 90 + i * 60; n++) {
         const x = rand(cx - wide, cx + wide), y = rand(top, bottom + h * .05);
         const lean = (x - cx) / wide, len = h * rand(.014, .03);
-        g.strokeStyle = pick(['rgb(8 56 54 / .6)', 'rgb(66 158 122 / .55)', 'rgb(120 198 150 / .35)']);
+        g.strokeStyle = pick(world === WORLDS[0] ? ['rgb(8 56 54 / .6)', 'rgb(66 158 122 / .55)', 'rgb(120 198 150 / .35)'] : [`${world.tree[0]}99`, `${world.tree[1]}99`, `${world.tree[2]}55`]);
         g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean * len * 1.2, y + len); g.stroke();
       }
       g.restore();
 
       // Snow resting on the branch tips
-      g.strokeStyle = '#f6fbff';
+      g.strokeStyle = world.tree[2];
       for (let k = 1; k <= lobes; k++) {
         const [ax, ay] = edge[k - 1], [bx, by] = edge[k];
         const a = rand(.14, .3), b = rand(.68, .88);
@@ -438,6 +544,8 @@
   function reset(first = card ? 'frost' : 'setup') {
     phase = first;
     caught = 0; spawned = 0; slippers = 0; dodges = 0; asked = 0; streak = 0; answers = []; quiz = null; solo = null;
+    leaving = null; flash = 0;
+    if (world !== WORLDS[0]) { world = WORLDS[0]; paintWorld(); }
     items = []; flying = []; hung = []; bits = [];
     tree = { h: 0, sway: 0, swayV: 0, lit: 0 };
     hero = { x: W / 2, goal: W / 2, vx: 0, lean: 0, hop: 0, close: card ? 1 : 0, frozen: 0, cracks: 0, shake: 0, crate: 0, slide: 0, cool: 0, mail: 1, scarf: COLOR.berry };
@@ -487,7 +595,7 @@
 
     items.push({
       kind, x, y: kind === 'icicle' ? 0 : -40, r: (kind === 'letter' ? 21 : 17) * unit, look: kind === 'letter' ? { shape: 'letter' } : makeLook(),
-      vy: H * (kind === 'letter' ? .24 : solo ? Math.min(1.3, .34 + caught * .0075) * rand(.92, 1.1) : lerp(.27, .4, caught / GOAL) * rand(.9, 1.12)), wait: kind === 'icicle' ? .8 : 0,
+      vy: H * (kind === 'letter' ? .24 : solo ? Math.min(1.3, .34 + solo.pace * .0075) * rand(.92, 1.1) : lerp(.27, .4, caught / GOAL) * rand(.9, 1.12)), wait: kind === 'icicle' ? .8 : 0,
       spin: rand(-.4, .4), phase: rand(0, TAU),
     });
   }
@@ -508,7 +616,7 @@
     if (quiz) return;                                    // the world waits while a question is open
     if (phase === 'play') {
       spawnIn -= dt;
-      if (spawnIn <= 0 && (solo || caught < GOAL)) { spawn(); spawnIn = solo ? Math.max(.24, .78 - caught * .0075) : lerp(.8, .5, caught / GOAL); }
+      if (spawnIn <= 0 && (solo || caught < GOAL)) { spawn(); spawnIn = solo ? Math.max(.24, .78 - solo.pace * .0075) : lerp(.8, .5, caught / GOAL); }
     }
     const size = heroSize(), top = crateY();
     items = items.filter(it => {
@@ -517,7 +625,10 @@
       const before = it.y;
       it.y += it.vy * dt;
       it.phase += dt * 2.4;
-      if (it.kind !== 'icicle') it.x += Math.sin(it.phase) * 14 * unit * dt;
+      if (it.kind !== 'icicle') {
+        it.x += (Math.sin(it.phase) * world.sway + Math.sin(time * .8) * world.push) * unit * dt;
+        if (solo) it.x = clamp(it.x, ...playZone());
+      }
 
       const dx = Math.abs(it.x - hero.x);
       const crossed = it.y >= top - 8 * unit && before <= top + 26 * unit;
@@ -528,7 +639,8 @@
       if (it.y > groundAt(it.x) + 40 * unit) { if (it.kind === 'good') dropped(); burst(it.x, it.y, 7, 'snow'); return false; }
       return true;
     });
-    if (quiz || phase === 'over' || (!solo && caught === GOAL)) clearSky();
+    if (clearing || quiz || phase === 'over' || (!solo && caught === GOAL)) clearSky();
+    clearing = false;
   }
 
   function collect(it) {
@@ -558,9 +670,10 @@
     const slots = [...ORNAMENT_SLOTS, ...LETTER_SLOTS.slice(solo ? 0 : card.questions.length)];
     flying.push({ ...it, from: [it.x, it.y], slot: slots[(caught - asked) % slots.length], t: 0 });
     caught++; streak++;
-    if (solo) { solo.score += hero.cool ? 2 : 1; showHud(); }
+    if (solo) { solo.score += hero.cool ? 2 : 1; solo.pace++; showHud(); }
     if (streak === STREAK && !hero.cool) { hero.cool = .01; if (solo) showHud(); say('cool', 1900); burst(hero.x, crateY() + 20 * unit, 12, 'spark'); }
     else if (caught % (solo ? 6 : 3) === 1) say('good', 1100);
+    if (solo) checkWorld();
   }
 
   function clearSky() {
@@ -572,11 +685,27 @@
   function startSolo() {
     Setup.close();
     reset('play');
-    solo = { score: 0, lives: LIVES };
+    solo = { score: 0, lives: LIVES, pace: 0 };
     $('garland').hidden = true; $('hud').hidden = false;
     showHud();
     spawnIn = 1.3;
     say('soloHow', 2600);
+  }
+
+  // A new world every few dozen points. It starts a little slower, so there is time to look around.
+  function checkWorld() {
+    const next = WORLDS.findLast(w => solo.score >= w.at);
+    if (next === world) return;
+    const index = WORLDS.indexOf(next);
+    enterWorld(next);
+    solo.pace = Math.max(0, solo.pace - 16);
+    clearing = true; spawnIn = 1.2;
+    const banner = $('banner');
+    banner.textContent = words().worlds[index];
+    banner.classList.remove('is-on'); void banner.offsetWidth; banner.classList.add('is-on');
+    say('worldLines', 2300, index);
+    sound.right(); buzz([20, 40, 60]);
+    tree.swayV += .8;
   }
 
   function dropped() {
@@ -637,11 +766,13 @@
       : challenge ? tell(t.targetLost, { n: challenge.score - n + 1 })
       : t.overLines[n < 15 ? 0 : n < 50 ? 1 : n < 110 ? 2 : 3];
     $('overBest').textContent = record && n ? t.overRecord : tell(t.overBest, { n: best });
+    const at = WORLDS.indexOf(world), next = WORLDS[at + 1];
+    $('overWorld').textContent = next ? tell(t.nextWorld, { n: next.at - n, world: t.worlds[at + 1] }) : t.lastWorld;
     $('retryBtn').textContent = t.retry;
     $('homeBtn').textContent = t.home;
     $('dareBtn').textContent = t.dare;
     $('dareBtn').hidden = !n;
-    $('dareBtn').href = Post.whatsapp(`${tell(t.dareText, { n })}\n${location.href.split('#')[0]}${Post.toChallenge(n, lang)}`);
+    $('dareBtn').href = Post.whatsapp(`${tell(t.dareText, { n, world: t.worlds[at] })}\n${location.href.split('#')[0]}${Post.toChallenge(n, lang)}`);
     setGroundGoal();
   }
 
@@ -1124,9 +1255,9 @@
     ctx.restore();
   }
 
-  function drawGround() {
+  function drawGround(colors) {
     const fill = ctx.createLinearGradient(0, ground - 20, 0, H);
-    fill.addColorStop(0, '#ffffff'); fill.addColorStop(1, '#dbe8f8');
+    fill.addColorStop(0, colors[0]); fill.addColorStop(1, colors[1]);
     ctx.fillStyle = fill; ctx.beginPath(); ctx.moveTo(0, H);
     for (let x = 0; x <= W + 10; x += 10) ctx.lineTo(x, groundAt(x));
     ctx.lineTo(W, H); ctx.fill();
@@ -1272,12 +1403,29 @@
     }
   }
 
+  // A soft glow in the clouds, never a hard full-screen flash
+  function drawLightning(dt) {
+    nextFlash -= dt;
+    if (nextFlash <= 0 && !calm) { flash = 1; nextFlash = rand(4, 8); }
+    if (flash <= 0) return;
+    flash -= dt / .7;
+    const glow = ctx.createLinearGradient(0, 0, 0, H * .6);
+    glow.addColorStop(0, `rgb(225 238 255 / ${clamp(flash, 0, 1) * .45})`); glow.addColorStop(1, 'rgb(225 238 255 / 0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H * .6);
+  }
+
   function drawSnow(front) {
-    ctx.fillStyle = '#fff';
+    const { flake } = world;
+    ctx.fillStyle = flake === 'sand' ? '#ffe3a6' : flake === 'star' ? '#ffe9a8' : '#fff';
+    if (flake === 'rain') { ctx.strokeStyle = '#dcecf4'; ctx.lineWidth = 1.6; }
     for (const s of snow) {
       if ((s.depth > .68) !== front) continue;
       ctx.globalAlpha = .35 + s.depth * .6;
-      if (s.crystal) {
+      if (flake === 'rain') {
+        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + wind * .035, s.y - 17 * s.depth * unit); ctx.stroke();
+      } else if (flake === 'sand') ctx.fillRect(s.x, s.y, (s.crystal ? 13 : 6) * s.depth * unit, 1.8 * s.depth * unit);
+      else if (flake === 'star' && s.crystal) { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.spin); starPath(ctx, 5 * s.depth * unit); ctx.fill(); ctx.restore(); }
+      else if (s.crystal) {
         const r = 8 * s.depth * unit;
         ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.spin); ctx.drawImage(crystalArt, -r, -r, r * 2, r * 2); ctx.restore();
       } else { ctx.beginPath(); ctx.arc(s.x, s.y, 2.7 * s.depth * unit, 0, TAU); ctx.fill(); }
@@ -1289,14 +1437,14 @@
      11. Movement
      ===================================================================== */
   function updateSnow(dt) {
-    wind = follow(wind, Math.sin(time * .23) * 16 + tilt * 130, 1.5, dt);
+    wind = follow(wind, Math.sin(time * .23) * 16 + tilt * 130 + world.wind * (.7 + Math.sin(time * .8) * .3), 1.5, dt);
     for (const s of snow) {
       // Snow is pushed away by a hovering mouse or a finger
       const dx = s.x - pointer.x, dy = s.y - pointer.y, d = Math.hypot(dx, dy), reach = 110 * unit;
       if (d < reach && d > 1) { const push = (1 - d / reach) * 1500 * dt; s.vx += dx / d * push; s.vy += dy / d * push; }
       s.vx *= Math.exp(-2.2 * dt); s.vy *= Math.exp(-2.2 * dt);
       s.x += (wind * s.depth + Math.sin(time * 1.2 + s.sway) * 11 + s.vx) * dt;
-      s.y += ((26 + 62 * s.depth) * unit + s.vy) * dt;
+      s.y += ((26 + 62 * s.depth) * unit * world.fall + s.vy) * dt;
       s.spin += dt * .7;
       if (s.y > H + 12) { s.y = -12; s.x = rand(0, W); s.vx = s.vy = 0; }
       if (s.x < -14) s.x = W + 12; else if (s.x > W + 14) s.x = -12;
@@ -1349,9 +1497,21 @@
     pointer.vx *= Math.exp(-9 * dt);
 
     ctx.drawImage(skyArt, 0, 0, W, H);
+    if (world.lightning) drawLightning(dt);
     ctx.drawImage(landArt, 0, ground - H * GROUND, W, H);
+    if (leaving) {
+      leaving.left -= dt / .9;
+      ctx.globalAlpha = clamp(leaving.left, 0, 1);
+      ctx.drawImage(leaving.sky, 0, 0, W, H);
+      ctx.drawImage(leaving.land, 0, ground - H * GROUND, W, H);
+      ctx.globalAlpha = 1;
+    }
     drawSnow(false);
-    drawGround();
+    drawGround(world.ground);
+    if (leaving) {
+      ctx.globalAlpha = clamp(leaving.left, 0, 1); drawGround(leaving.world.ground); ctx.globalAlpha = 1;
+      if (leaving.left <= 0) leaving = null;
+    }
     drawTree();
     drawStar();
     for (const it of items) {

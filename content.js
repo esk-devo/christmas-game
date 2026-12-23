@@ -13,7 +13,7 @@ const Post = (() => {
 
   const TEXT = {
     ar: {
-      title: 'الشباك متلّج', otherLang: 'English', sound: 'الصوت',
+      title: 'البطريق المرسال', otherLang: 'English', sound: 'الصوت',
 
       /* ---------- Playing ---------- */
       hint: 'الشباك متلّج. امسح{|ي}ه بإيدك وشوف{|ي} مين واقف برّه', melt: 'سيّح{|ي} التلج كله',
@@ -49,12 +49,15 @@ const Post = (() => {
       hit: ['آي! شبشب طاير', 'ده شبشب أمي، عارف صوته', 'في وشي؟!'],
       drop: ['وقعت!', 'دي كانت سهلة', 'كانت غالية على ماما'],
       full: ['الشجرة كملت! هات اللي بعدها', 'شجرة كمان؟ أنا بطريق مش جنايني'],
+      worlds: ['الهرم المتلّج', 'ليلة الشفق', 'الخماسين', 'نوّة إسكندرية', 'بطريق في الفضاء', 'الدنيا الدهبية'],
+      worldLines: ['', 'السما بتنوّر لوحدها!', 'تراب؟! ده أنا لسه مستحمي', 'نوّة! ونسيت الشمسية', 'أنا أول بطريق يوصل هنا', 'دهب؟! محدش يقول لماما'],
+      nextWorld: 'فاضل %n نقطة على «%world»', lastWorld: 'وصلت لآخر الدنيا!',
       hud: 'النقط %n، فاضل %all محاولات',
       overTitle: '%n نقطة', overBest: 'أحسن رقم: %n', overRecord: 'رقم قياسي جديد!',
       overLines: ['البطريق لسه بيسخّن.', 'مش بطّال. الشبشب كسب المرة دي.', 'إيد خفيفة! الشبشب بيجري ورانا.', 'أسطورة. الشبشب نفسه بيسقّف.'],
       targetWon: 'التحدي اتكسر! كان %n.', targetLost: 'ناقص %n بس على كسر التحدي.',
       retry: 'كمان مرة', dare: 'تحدّي حد على واتساب', home: 'الرئيسية',
-      dareText: 'جبت %n نقطة قبل ما الشبشب يوصلي. مين يكسر الرقم؟',
+      dareText: 'جبت %n نقطة ووصلت «%world» قبل ما الشبشب يوصلي. مين يكسر الرقم؟',
 
       support: 'ادعم اللعبة بـ%n ج', supportTitle: 'كوباية شاي للبطريق؟',
       supportText: 'اللعبة مجانية وهتفضل كده. لو عجبتك، تقدر تحوّل %n ج على الرقم ده (%method):',
@@ -83,7 +86,7 @@ const Post = (() => {
       broken: 'اللينك ده وصل ناقص. محتاج يتبعت تاني.',
     },
     en: {
-      title: 'The frozen window', otherLang: 'عربي', sound: 'Sound',
+      title: 'The postal penguin', otherLang: 'عربي', sound: 'Sound',
 
       hint: 'The window froze. Wipe it with your hand and see who is outside', melt: 'Melt all the ice',
       progress: '%n of %all hung',
@@ -116,12 +119,15 @@ const Post = (() => {
       hit: ['Ouch! Flying flip-flop', 'That is my mum’s, I know the sound', 'In the face?!'],
       drop: ['Dropped it!', 'That was an easy one', 'Mum loved that one'],
       full: ['Tree done! Bring the next one', 'Another tree? I am a penguin, not a gardener'],
+      worlds: ['Frozen pyramids', 'Northern lights', 'Sandstorm', 'Alexandria storm', 'Penguin in space', 'The golden world'],
+      worldLines: ['', 'The sky is glowing by itself!', 'Dust?! I just had a bath', 'A storm! And no umbrella', 'First penguin to get here', 'Gold?! Nobody tell mum'],
+      nextWorld: '%n points to “%world”', lastWorld: 'You reached the last world!',
       hud: 'Score %n, %all lives left',
       overTitle: '%n points', overBest: 'Best: %n', overRecord: 'New record!',
       overLines: ['The penguin was just warming up.', 'Not bad. The flip-flop won this time.', 'Quick hands! The flip-flop is chasing us.', 'Legend. Even the flip-flop is clapping.'],
       targetWon: 'Challenge beaten! It was %n.', targetLost: 'Only %n short of the challenge.',
       retry: 'One more go', dare: 'Challenge someone on WhatsApp', home: 'Home',
-      dareText: 'I got %n points before the flip-flop got me. Who can beat that?',
+      dareText: 'I got %n points and reached “%world” before the flip-flop got me. Who can beat that?',
 
       support: 'Support the game: EGP %n', supportTitle: 'A cup of tea for the penguin?',
       supportText: 'The game is free and stays free. If you liked it, you can send EGP %n to this number (%method):',

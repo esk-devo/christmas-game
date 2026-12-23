@@ -3,16 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>الشباك متلّج</title>
-<meta name="description" content="في بطريق واقف ورا الشباك ومعاه رسالة">
-<meta property="og:title" content="الشباك متلّج">
-<meta property="og:description" content="في بطريق واقف ورا الشباك ومعاه رسالة">
+<title>البطريق المرسال</title>
+<meta name="description" content="في بطريق واقف ورا الشباك ومعاه حاجة ليك">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+
+<!-- The card WhatsApp shows. After the game is online, put its full address before og.jpg,
+     for example https://my-game.vercel.app/og.jpg (WhatsApp needs the whole address). -->
+<meta property="og:image" content="og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="بطريق شايل شنطة بوسطة جنب شجرة منوّرة">
+<meta property="og:type" content="website">
+<meta property="og:title" content="البطريق المرسال">
+<meta property="og:description" content="في بطريق واقف ورا الشباك ومعاه حاجة ليك">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#d9e9f6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;700&family=Rakkas&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <script src="content.js" defer></script>
+<script src="worlds.js" defer></script>
 <script src="setup.js" defer></script>
 <script src="script.js" defer></script>
 </head>
@@ -42,6 +55,7 @@
       <button id="meltBtn" type="button"></button>
     </section>
 
+    <p id="banner" class="banner" role="status"></p>
     <p id="bubble" class="bubble" role="status"></p>
     <button id="starBtn" class="star-btn" type="button" hidden></button>
 
@@ -144,6 +158,7 @@
       <h2 id="overTitle"></h2>
       <p id="overLine"></p>
       <p id="overBest" class="question"></p>
+      <p id="overWorld"></p>
       <button id="retryBtn" class="btn btn--yes btn--big" type="button"></button>
       <a id="dareBtn" class="btn btn--no btn--big" target="_blank" rel="noopener"></a>
       <button id="homeBtn" class="btn btn--no btn--big" type="button"></button>
