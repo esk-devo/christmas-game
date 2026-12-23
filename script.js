@@ -2,11 +2,13 @@
   'use strict';
 
   /* =====================================================================
-     1. The card: read from the link. Without one, the setup form opens.
+     1. The card: read from the link. Without one, the home screen opens.
+        From there people play straight away (solo) or make a card.
         All words live in content.js, the form lives in setup.js.
      ===================================================================== */
   let card = Post.fromHash(location.hash);
-  let lang = card ? card.lang : 'ar';
+  const challenge = Post.fromChallenge(location.hash);
+  let lang = (card || challenge)?.lang || 'ar';
   const words = () => Post.words(lang, card ? card.relation : 'any');
   const tell = (line, values) => Post.fill(line, card?.gender, { from: card?.from, ...values });
 
@@ -27,6 +29,7 @@
   const LETTER_SLOTS = [[0, .42], [-.34, .68], [.36, .7]];
   const ORNAMENT_SLOTS = [[.05, .2], [-.5, .33], [.55, .38], [-.7, .5], [.7, .54], [0, .57], [-.8, .7], [.82, .72], [0, .78], [-.52, .86], [.5, .88], [0, .95]];
   const SLIPPER_SLOTS = [[.32, .5], [-.4, .82], [.15, .3], [-.3, .5], [.6, .8], [.2, .9]];
+  const LIVES = 3, BEST = 'penguin-best';
   const STREAK = 5;                                 // catches in a row that earn the sunglasses
   const GARLANDS = [.29, .455, .62, .785, .95];     // just above the edge of each branch tier
 
@@ -47,14 +50,16 @@
      3. State
      ===================================================================== */
   let W = 0, H = 0, dpr = 1, unit = 1;
-  let phase = 'frost';                 // setup, or: frost > play > star > finale > done
+  let phase = 'frost';                 // setup, then: frost > play > star > finale > done, or solo: play > over
   let time = 0, wind = 0, tilt = 0;
   let ground = 0, groundGoal = 0;      // y of the snow line
   let skyArt, landArt, treeArt, crystalArt;
   let tree, hero, mate, star;
   let snow = [], items = [], flying = [], hung = [], bits = [], drips = [];
   let caught = 0, spawnIn = 0, spawned = 0, lastX = 0, slippers = 0, dodges = 0;
-  let asked = 0, streak = 0, answers = [], quiz = null;     // answers: true or false for each question so far
+  let asked = 0, streak = 0, answers = [], quiz = null;
+  // answers: true or false for a question with a right answer, a name for a "which of us" question
+  let solo = null;                     // quick play: { score, lives }
   let wiped = new Set(), wipeCols = 12, wipeRows = 12;
   let bubbleTimer = 0;
   const pointer = { x: -999, y: -999, vx: 0, seen: false };
@@ -90,6 +95,8 @@
     },
     slipper(){ this.tone(300, { length: .3, slideTo: 90, type: 'triangle', volume: .2 }); },
     right()  { [1, 1.25, 1.5, 2].forEach((m, i) => this.bell(NOTE.C * m, i * .08)); },
+    hit()    { this.tone(180, { length: .16, slideTo: 60, type: 'square', volume: .12 }); this.tone(900, { length: .07, volume: .08, type: 'triangle' }); },
+    over()   { [NOTE.G, NOTE.E, NOTE.D, NOTE.C / 2].forEach((f, i) => this.bell(f, i * .17)); },
     freeze() { [1900, 2500, 3300].forEach((f, i) => this.tone(f, { at: i * .05, length: .35, volume: .05 })); },
     crack()  { [900, 2100, 3700, 2900].forEach((f, i) => this.tone(f, { at: i * .02, length: .1, volume: .07, type: 'square' })); },
     song() {
@@ -107,7 +114,7 @@
      5. Layout and pre-rendered art
      ===================================================================== */
   const makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.ceil(w), height: Math.ceil(h) });
-  const onSheet = () => phase === 'setup' || phase === 'finale' || phase === 'done';     // the scene sits above a card
+  const onSheet = () => ['setup', 'finale', 'done', 'over'].includes(phase);     // the scene sits above a card
   const sceneryLeft = goal => Math.max(50 * unit, W / 2 - Math.min(goal * .8, W * 1.04) * .42);
   const treeHeight = () => onSheet()
     ? Math.min(ground * .8, W * 1.04)
@@ -138,7 +145,7 @@
   }
 
   function setGroundGoal() {
-    const sheet = [$('setup'), $('finale')].find(el => !el.hidden);
+    const sheet = [$('setup'), $('finale'), $('over')].find(el => !el.hidden);
     groundGoal = sheet ? Math.max(H * (sheet.id === 'setup' ? .29 : .34), H - sheet.offsetHeight - 16 * unit) : H * GROUND;
   }
 
@@ -428,9 +435,9 @@
   /* =====================================================================
      7. Game rules
      ===================================================================== */
-  function reset() {
-    phase = card ? 'frost' : 'setup';
-    caught = 0; spawned = 0; slippers = 0; dodges = 0; asked = 0; streak = 0; answers = []; quiz = null;
+  function reset(first = card ? 'frost' : 'setup') {
+    phase = first;
+    caught = 0; spawned = 0; slippers = 0; dodges = 0; asked = 0; streak = 0; answers = []; quiz = null; solo = null;
     items = []; flying = []; hung = []; bits = [];
     tree = { h: 0, sway: 0, swayV: 0, lit: 0 };
     hero = { x: W / 2, goal: W / 2, vx: 0, lean: 0, hop: 0, close: card ? 1 : 0, frozen: 0, cracks: 0, shake: 0, crate: 0, slide: 0, cool: 0, mail: 1, scarf: COLOR.berry };
@@ -444,8 +451,8 @@
     $('finale').hidden = true; $('finale').classList.remove('is-on');
     $('ask').hidden = false; $('after').hidden = true;
     $('starBtn').hidden = true;
-    $('quiz').hidden = true;
-    $('setup').hidden = Boolean(card);
+    $('quiz').hidden = true; $('over').hidden = true; $('hud').hidden = true; $('garland').hidden = false;
+    $('setup').hidden = phase !== 'setup';
     $('intro').hidden = !card; $('intro').classList.remove('is-leaving');
     $('garland').classList.remove('is-on');
     frost.hidden = !card; frost.classList.remove('is-melting');
@@ -453,12 +460,12 @@
     applyLanguage();
     setGroundGoal(); ground = groundGoal; tree.h = treeHeight();
     if (card) paintFrost();
-    else hero.x = hero.goal = sceneryLeft(groundGoal);
+    else hero.x = hero.goal = phase === 'setup' ? sceneryLeft(groundGoal) : W / 2;
   }
 
   // Questions are spread evenly over the tree, each one inside a letter
-  const letterDue = () => asked < card.questions.length && caught >= Math.round((asked + 1) * GOAL / (card.questions.length + 1));
-  const ornamentsLeft = () => GOAL - card.questions.length - (caught - asked);
+  const letterDue = () => !solo && asked < card.questions.length && caught >= Math.round((asked + 1) * GOAL / (card.questions.length + 1));
+  const ornamentsLeft = () => solo ? Infinity : GOAL - card.questions.length - (caught - asked);
 
   function spawn() {
     const [left, right] = playZone();
@@ -468,19 +475,19 @@
     if (letterDue() && !letterFalling && !hero.frozen) kind = 'letter';
     else if (ornamentsLeft() <= 0) return;
     else if (spawned === 3) kind = 'slipper';            // guarantee the joke early
-    else if (spawned > 4 && roll < .2) kind = 'icicle';
-    else if (spawned > 4 && roll < .35) kind = 'slipper';
+    else if (spawned > 4 && roll < (solo ? .12 : .2)) kind = 'icicle';
+    else if (spawned > 4 && roll < (solo ? .12 + Math.min(.26, .14 + caught * .002) : .35)) kind = 'slipper';
     spawned++;
     if (kind === 'letter') say('letter', 1800);
 
     const reach = (right - left) * .55;
     let x = clamp(rand(lastX - reach, lastX + reach), left, right);
-    if (kind === 'icicle') x = clamp(hero.x + rand(-60, 60) * unit, left, right);
+    if (kind === 'icicle' || (solo && kind === 'slipper' && roll < .22)) x = clamp(hero.x + rand(-60, 60) * unit, left, right);
     else lastX = x;
 
     items.push({
       kind, x, y: kind === 'icicle' ? 0 : -40, r: (kind === 'letter' ? 21 : 17) * unit, look: kind === 'letter' ? { shape: 'letter' } : makeLook(),
-      vy: H * (kind === 'letter' ? .24 : lerp(.27, .4, caught / GOAL) * rand(.9, 1.12)), wait: kind === 'icicle' ? .8 : 0,
+      vy: H * (kind === 'letter' ? .24 : solo ? Math.min(1.3, .34 + caught * .0075) * rand(.92, 1.1) : lerp(.27, .4, caught / GOAL) * rand(.9, 1.12)), wait: kind === 'icicle' ? .8 : 0,
       spin: rand(-.4, .4), phase: rand(0, TAU),
     });
   }
@@ -501,7 +508,7 @@
     if (quiz) return;                                    // the world waits while a question is open
     if (phase === 'play') {
       spawnIn -= dt;
-      if (spawnIn <= 0 && caught < GOAL) { spawn(); spawnIn = lerp(.8, .5, caught / GOAL); }
+      if (spawnIn <= 0 && (solo || caught < GOAL)) { spawn(); spawnIn = solo ? Math.max(.24, .78 - caught * .0075) : lerp(.8, .5, caught / GOAL); }
     }
     const size = heroSize(), top = crateY();
     items = items.filter(it => {
@@ -514,17 +521,24 @@
 
       const dx = Math.abs(it.x - hero.x);
       const crossed = it.y >= top - 8 * unit && before <= top + 26 * unit;
-      if (crossed && dx < (it.kind === 'icicle' ? 36 : 50) * size && hero.close < .05) {
-        if (it.kind === 'icicle') { freeze(); return false; }
+      if (crossed && dx < (it.kind === 'icicle' || (solo && it.kind === 'slipper') ? 36 : 50) * size && hero.close < .05) {
+        if (it.kind === 'icicle') { freeze(); if (solo) loseLife(); return false; }
         if (!hero.frozen) { collect(it); return false; }
       }
-      if (it.y > groundAt(it.x) + 40 * unit) { if (it.kind === 'good') streak = 0; burst(it.x, it.y, 7, 'snow'); return false; }
+      if (it.y > groundAt(it.x) + 40 * unit) { if (it.kind === 'good') dropped(); burst(it.x, it.y, 7, 'snow'); return false; }
       return true;
     });
-    if (quiz || caught === GOAL) clearSky();
+    if (quiz || phase === 'over' || (!solo && caught === GOAL)) clearSky();
   }
 
   function collect(it) {
+    if (solo && it.kind === 'slipper') {
+      sound.hit(); buzz([40, 30, 40]);
+      burst(it.x, it.y, 14, 'ice');
+      say('hit', 1300);
+      loseLife();
+      return;
+    }
     hero.hop = 1;
     burst(it.x, it.y, 6, 'spark');
     buzz(12);
@@ -537,15 +551,16 @@
       return;
     }
     if (it.kind === 'good' && ornamentsLeft() <= 0) return;
-    sound.bell(NOTE[MELODY[caught]]);
+    sound.bell(NOTE[MELODY[caught % GOAL]]);
     if (it.kind === 'letter') { caught++; openQuiz(it); return; }
 
     // Unused letter slots are filled with ordinary ornaments
-    const slots = [...ORNAMENT_SLOTS, ...LETTER_SLOTS.slice(card.questions.length)];
-    flying.push({ ...it, from: [it.x, it.y], slot: slots[caught - asked], t: 0 });
+    const slots = [...ORNAMENT_SLOTS, ...LETTER_SLOTS.slice(solo ? 0 : card.questions.length)];
+    flying.push({ ...it, from: [it.x, it.y], slot: slots[(caught - asked) % slots.length], t: 0 });
     caught++; streak++;
-    if (streak === STREAK && !hero.cool) { hero.cool = .01; say('cool', 1900); burst(hero.x, crateY() + 20 * unit, 12, 'spark'); }
-    else if (caught % 3 === 1) say('good', 1100);
+    if (solo) { solo.score += hero.cool ? 2 : 1; showHud(); }
+    if (streak === STREAK && !hero.cool) { hero.cool = .01; if (solo) showHud(); say('cool', 1900); burst(hero.x, crateY() + 20 * unit, 12, 'spark'); }
+    else if (caught % (solo ? 6 : 3) === 1) say('good', 1100);
   }
 
   function clearSky() {
@@ -553,15 +568,93 @@
     items = [];
   }
 
+  /* ---------- Quick play: three lives, faster and faster ---------- */
+  function startSolo() {
+    Setup.close();
+    reset('play');
+    solo = { score: 0, lives: LIVES };
+    $('garland').hidden = true; $('hud').hidden = false;
+    showHud();
+    spawnIn = 1.3;
+    say('soloHow', 2600);
+  }
+
+  function dropped() {
+    streak = 0;
+    if (!solo || hero.frozen) return;                    // being frozen already cost a life
+    sound.slipper();
+    say('drop', 1000);
+    loseLife();
+  }
+
+  function loseLife() {
+    if (phase !== 'play') return;
+    solo.lives--; streak = 0; hero.cool = 0;
+    scene.classList.remove('is-hit'); void scene.offsetWidth; scene.classList.add('is-hit');
+    showHud();
+    if (solo.lives <= 0) endSolo();
+  }
+
+  // Fifteen ornaments finish a tree: it lights up, gives a life back, and a bare one takes its place
+  function fullTree() {
+    for (const o of hung) burst(...treePoint(o.slot), 3, 'star');
+    hung = []; tree.lit = 1; tree.swayV += .6;
+    solo.lives = Math.min(LIVES, solo.lives + 1);
+    showHud();
+    sound.right();
+    say('full', 1700);
+  }
+
+  const readBest = () => { try { return Number(localStorage.getItem(BEST)) || 0; } catch { return 0; } };
+
+  function endSolo() {
+    phase = 'over';
+    hero.frozen = 0;
+    solo.best = readBest();
+    solo.record = solo.score > solo.best;
+    if (solo.record) { try { localStorage.setItem(BEST, solo.score); } catch { /* storage is off */ } }
+    $('over').hidden = false;
+    applyLanguage();
+    hero.goal = sceneryLeft(groundGoal);
+    sound.over();
+    if (solo.record && solo.score) setTimeout(() => phase === 'over' && burst(W / 2, groundGoal - 60 * unit, 26, 'star'), 700);
+    // Fingers are still sliding around: ignore taps for a moment
+    $('over').inert = true;
+    setTimeout(() => { $('over').inert = false; $('retryBtn').focus({ preventScroll: true }); }, 600);
+  }
+
+  function showHud() {
+    $('points').textContent = solo.score;
+    $('points').classList.toggle('is-double', Boolean(hero.cool));
+    $('lives').replaceChildren(...Array.from({ length: LIVES }, (_, i) => Object.assign(document.createElement('i'), { className: i < solo.lives ? 'is-lit' : '' })));
+    $('hud').setAttribute('aria-label', tell(words().hud, { n: solo.score, all: solo.lives }));
+  }
+
+  function showOver() {
+    const t = words(), { score: n, best, record } = solo;
+    $('overTitle').textContent = tell(t.overTitle, { n });
+    $('overLine').textContent = challenge && n > challenge.score ? tell(t.targetWon, { n: challenge.score })
+      : challenge ? tell(t.targetLost, { n: challenge.score - n + 1 })
+      : t.overLines[n < 15 ? 0 : n < 50 ? 1 : n < 110 ? 2 : 3];
+    $('overBest').textContent = record && n ? t.overRecord : tell(t.overBest, { n: best });
+    $('retryBtn').textContent = t.retry;
+    $('homeBtn').textContent = t.home;
+    $('dareBtn').textContent = t.dare;
+    $('dareBtn').hidden = !n;
+    $('dareBtn').href = Post.whatsapp(`${tell(t.dareText, { n })}\n${location.href.split('#')[0]}${Post.toChallenge(n, lang)}`);
+    setGroundGoal();
+  }
+
   /* ---------- Questions ---------- */
   function openQuiz(letter) {
-    const { question, right, wrong } = card.questions[asked];
-    quiz = { letter, over: false };
+    const current = card.questions[asked], { question } = current;
+    const who = Post.isWho(current), right = who ? card.to : current.right, wrong = who ? card.from : current.wrong;
+    quiz = { letter, who, over: false };
     say(null);
     $('quizText').textContent = question;
     $('quizChoices').replaceChildren(...(Math.random() < .5 ? [right, wrong] : [wrong, right]).map(answer => {
       const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--no', textContent: answer, dir: 'auto' });
-      button.addEventListener('click', () => answerQuiz(button, answer === right));
+      button.addEventListener('click', () => (who ? tellQuiz(button, answer) : answerQuiz(button, answer === right)));
       button.dataset.right = answer === right;
       return button;
     }));
@@ -579,14 +672,24 @@
     setTimeout(() => closeQuiz(isRight), isRight ? 750 : 1500);
   }
 
-  function closeQuiz(isRight) {
+  // "Which of us" has no wrong answer: it goes into the bag for the sender
+  function tellQuiz(button, name) {
+    if (!quiz || quiz.over) return;
+    quiz.over = true;
+    answers.push(name);
+    button.classList.add('is-right');
+    sound.right(); buzz(20);
+    setTimeout(() => closeQuiz(true, name === card.to ? 'pickedSelf' : 'pickedSender'), 550);
+  }
+
+  function closeQuiz(isRight, line = 'right') {
     const { letter } = quiz;
     $('quiz').hidden = true;
     quiz = null;
     flying.push({ ...letter, look: { shape: 'letter', iced: !isRight }, from: [W / 2, H * .3], slot: LETTER_SLOTS[asked], t: 0 });
     asked++;
     spawnIn = .5;
-    if (isRight) { hero.hop = 1.2; burst(W / 2, H * .3, 16, treat()); say('right', 1500); }
+    if (isRight) { hero.hop = 1.2; burst(W / 2, H * .3, 16, treat()); say(line, 1700); }
     else { freeze('wrong'); }
   }
 
@@ -596,8 +699,8 @@
       if (f.t < 1) return true;
       hung.push({ kind: f.kind, look: f.look, slot: f.slot, angle: 0, spin: rand(-5, 5) });
       if (f.kind !== 'slipper') {
-        showProgress(hungCount());
-        if (hungCount() === GOAL) startStar();
+        if (!solo) showProgress(hungCount());
+        if (hungCount() === GOAL) { if (solo) fullTree(); else startStar(); }
       }
       return false;
     });
@@ -608,7 +711,7 @@
   function freeze(line = 'frozen') {
     if (hero.frozen) return;
     streak = 0; hero.cool = 0;
-    hero.frozen = 3.2; hero.cracks = 0; hero.shake = 0;
+    hero.frozen = solo ? 2.2 : 3.2; hero.cracks = 0; hero.shake = 0;
     sound.freeze(); buzz([20, 30, 40]);
     say(line, line === 'frozen' ? 3000 : 1300);
     if (line !== 'frozen') setTimeout(() => hero.frozen && say('frozen', 1900), 1300);
@@ -710,16 +813,17 @@
   }
 
   /* ---------- The reply that goes back to the sender ---------- */
-  const score = () => ({ n: answers.filter(Boolean).length, all: answers.length });
+  const score = () => ({ n: answers.filter(a => a === true).length, all: answers.filter(a => typeof a === 'boolean').length });
 
   function replyText() {
     const t = words(), { n, all } = score();
-    const missed = card.questions.filter((_, i) => !answers[i]).map(q => lang === 'ar' ? `«${q.question}»` : `“${q.question}”`);
+    const missed = card.questions.filter((_, i) => answers[i] === false).map(q => lang === 'ar' ? `«${q.question}»` : `“${q.question}”`);
     return [
       tell(t.replyHello),
-      tell(t.replyScore, { n, all }) + (missed.length ? ' ' + tell(t.replyMissed, { list: missed.join(lang === 'ar' ? '، ' : ', ') }) : ''),
+      ...card.questions.flatMap((q, i) => Post.isWho(q) ? [`${q.question} ${answers[i]}`] : []),
+      all && tell(t.replyScore, { n, all }) + (missed.length ? ' ' + tell(t.replyMissed, { list: missed.join(lang === 'ar' ? '، ' : ', ') }) : ''),
       tell(t.replyYes, { ask: card.ask }) + ' ' + tell(t.replyDodge[Math.min(dodges, t.replyDodge.length - 1)], { n: dodges }),
-    ].join('\n');
+    ].filter(Boolean).join('\n');
   }
 
   // Whoever played can make one straight away, with the two names swapped
@@ -734,6 +838,7 @@
   function openSetup(options) {
     Setup.start({
       ...options,
+      onPlay: startSolo, best: readBest, target: challenge?.score,
       onStep: line => { setGroundGoal(); hero.hop = 1; hero.goal = sceneryLeft(groundGoal); speak(line, 60000); },
       // Every finished question hangs a letter on the tree behind the form
       onQuestions: count => {
@@ -776,6 +881,19 @@
     garland.setAttribute('aria-label', tell(words().progress, { n: count, all: GOAL }));
   }
 
+  function showSupport() {
+    const t = words(), { number, amount, method } = Post.SUPPORT;
+    for (const button of document.querySelectorAll('[data-support]')) {
+      button.hidden = !number;
+      button.textContent = tell(t.support, { n: amount });
+    }
+    $('supportTitle').textContent = t.supportTitle;
+    $('supportText').textContent = tell(t.supportText, { n: amount, method: method[lang] });
+    $('supportNumber').textContent = number;
+    $('copyNumber').textContent = t.copyNumber;
+    $('closeSupport').textContent = t.close;
+  }
+
   const noText = () => { const { no } = words(); return tell(no[Math.min(dodges, no.length - 1)]); };
 
   function applyLanguage() {
@@ -788,7 +906,9 @@
     $('langBtn').lang = lang === 'ar' ? 'en' : 'ar';
     $('soundBtn').setAttribute('aria-label', t.sound);
     say(null);
+    showSupport();
     Setup.translate(lang);
+    if (phase === 'over') showOver();
     if (!card) return;
 
     $('introHint').textContent = tell(t.hint);
@@ -802,7 +922,7 @@
     $('yesBtn').textContent = t.yes;
     $('noBtn').textContent = noText();
     const { n, all } = score();
-    $('afterText').textContent = tell(n === all ? t.scoreAll : n ? t.scoreSome : t.scoreNone, { n, all });
+    $('afterText').textContent = tell(!all ? t.scoreTold : n === all ? t.scoreAll : n ? t.scoreSome : t.scoreNone, { n, all });
     $('sendReply').textContent = tell(t.sendReply);
     $('sendReply').href = Post.whatsapp(replyText());
     $('copyReply').textContent = t.copyReply;
@@ -1196,6 +1316,7 @@
   function updateTree(dt) {
     tree.h = follow(tree.h, treeHeight(), 3.4, dt);
     if (phase === 'finale' || phase === 'done') tree.lit = Math.min(1, tree.lit + dt / 1.7);
+    else tree.lit = Math.max(0, tree.lit - dt / 1.6);
     tree.swayV += (-tree.sway * 60 - tree.swayV * 4) * dt;
     tree.sway += tree.swayV * dt;
     for (const o of hung) {
@@ -1235,7 +1356,7 @@
     drawStar();
     for (const it of items) {
       if (it.kind === 'icicle') { drawIcicle(it); continue; }
-      ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(Math.sin(it.phase) * .3 + it.spin);
+      ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(solo && it.kind === 'slipper' ? it.phase * 3 : Math.sin(it.phase) * .3 + it.spin);
       if (it.kind === 'slipper') drawSlipper(ctx, it.r, true); else drawOrnament(ctx, it.look, it.r, true);
       ctx.restore();
     }
@@ -1280,7 +1401,7 @@
 
   addEventListener('pointermove', onMove);
   addEventListener('pointerdown', e => {
-    if (e.target.closest?.('button, a, form')) return;
+    if (e.target.closest?.('button, a, form, dialog')) return;
     if (e.pointerType !== 'mouse') pointer.seen = false;     // a new finger must not draw a line from the last one
     onMove(e);
     crackIce(1);
@@ -1314,13 +1435,23 @@
   $('meltBtn').addEventListener('click', () => { sound.unlock(); melt(); });
   $('starBtn').addEventListener('click', lightTree);
   $('yesBtn').addEventListener('click', sayYes);
-  $('againBtn').addEventListener('click', reset);
+  $('againBtn').addEventListener('click', () => reset());
+  $('retryBtn').addEventListener('click', startSolo);
+  $('homeBtn').addEventListener('click', () => { reset(); openSetup(); });
   $('makeOwn').addEventListener('click', makeOwn);
   $('copyReply').addEventListener('click', async e => {
     const button = e.currentTarget;
     if (!await Post.copy(replyText())) return;
     button.textContent = words().copied;
     setTimeout(() => { button.textContent = words().copyReply; }, 1600);
+  });
+  for (const button of document.querySelectorAll('[data-support]')) button.addEventListener('click', () => $('support').showModal());
+  $('closeSupport').addEventListener('click', () => $('support').close());
+  $('copyNumber').addEventListener('click', async e => {
+    const button = e.currentTarget;
+    if (!await Post.copy(Post.SUPPORT.number)) return;       // the number can still be selected by hand
+    button.textContent = words().copied;
+    setTimeout(() => { button.textContent = words().copyNumber; }, 1600);
   });
   addEventListener('hashchange', () => location.reload());   // another card was opened in the same tab
   let lastDodge = 0;
@@ -1344,7 +1475,7 @@
   W = 0; layout();
   lastX = W / 2;
   if (card) hero.x = hero.goal = W / 2;
-  else openSetup({ broken: location.hash.length > 1 });
+  else openSetup({ broken: location.hash.length > 1 && !challenge });
   requestAnimationFrame(frame);
   // Canvas text needs the web font to be loaded first
   document.fonts?.load('500 80px "Baloo Bhaijaan 2"', card ? card.to : 'ا')

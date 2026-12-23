@@ -24,6 +24,7 @@
   <header class="bar">
     <button id="langBtn" type="button"></button>
     <div id="garland" class="garland" role="img"></div>
+    <div id="hud" class="hud" role="img" hidden><b id="points"></b><span id="lives"></span></div>
     <button id="soundBtn" type="button" aria-pressed="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z" fill="currentColor"/>
@@ -50,8 +51,16 @@
     </section>
 
     <form id="setup" class="sheet setup" novalidate autocomplete="off" hidden>
-      <div data-step="0">
-        <h2 data-t="stepTitle.0"></h2>
+      <div data-step="home">
+        <h2 data-t="stepTitle.home"></h2>
+        <button id="playBtn" class="btn btn--yes btn--big" type="button"></button>
+        <button id="sendBtn" class="btn btn--no btn--big" type="button" data-t="send"></button>
+        <p id="bestLine" class="help"></p>
+        <button class="support-btn" type="button" data-support hidden></button>
+      </div>
+
+      <div data-step="who" hidden>
+        <h2 data-t="stepTitle.who"></h2>
         <div class="pair">
           <label class="field"><span data-t="fromLabel"></span><input name="from" type="text"></label>
           <label class="field"><span data-t="toLabel"></span><input name="to" type="text"></label>
@@ -66,8 +75,8 @@
         </fieldset>
       </div>
 
-      <div data-step="1" hidden>
-        <h2 data-t="stepTitle.1"></h2>
+      <div data-step="questions" hidden>
+        <h2 data-t="stepTitle.questions"></h2>
         <p class="help" data-t="questionsHelp"></p>
         <div class="question-box" data-question="0">
           <label class="field"><span class="field__top"><span data-t="questionLabel.0"></span><button type="button" class="suggest" data-suggest="q0" data-t="suggest"></button></span>
@@ -95,8 +104,8 @@
         </div>
       </div>
 
-      <div data-step="2" hidden>
-        <h2 data-t="stepTitle.2"></h2>
+      <div data-step="message" hidden>
+        <h2 data-t="stepTitle.message"></h2>
         <label class="field"><span class="field__top"><span data-t="messageLabel"></span><button type="button" class="suggest" data-suggest="message" data-t="suggest"></button></span>
           <textarea name="message" rows="3"></textarea></label>
         <label class="field"><span class="field__top"><span data-t="askLabel"></span><button type="button" class="suggest" data-suggest="ask" data-t="suggest"></button></span>
@@ -104,14 +113,22 @@
         <p class="help" data-t="askHelp"></p>
       </div>
 
-      <div data-step="3" hidden>
-        <h2 data-t="stepTitle.3"></h2>
+      <div data-step="link" hidden>
+        <h2 data-t="stepTitle.link"></h2>
         <a id="sendInvite" class="btn btn--yes" target="_blank" rel="noopener" data-t="sendInvite"></a>
         <div class="row">
           <button id="copyLink" class="btn btn--no" type="button" data-t="copyLink"></button>
           <a id="preview" class="btn btn--no" target="_blank" rel="noopener" data-t="preview"></a>
         </div>
         <input id="linkBox" type="text" dir="ltr" readonly>
+        <div class="says">
+          <p><b data-t="cardSays"></b></p>
+          <p id="saysText" dir="auto"></p>
+          <div class="row">
+            <button id="shuffleBtn" class="btn btn--no" type="button" data-t="shuffle"></button>
+            <button id="customizeBtn" class="btn btn--no" type="button" data-t="customize"></button>
+          </div>
+        </div>
         <p class="help" data-t="linkNote"></p>
         <p class="help help--warn" id="localNote" data-t="localNote" hidden></p>
       </div>
@@ -122,6 +139,16 @@
         <button id="nextBtn" class="btn btn--yes" type="submit"></button>
       </div>
     </form>
+
+    <section id="over" class="sheet over" hidden>
+      <h2 id="overTitle"></h2>
+      <p id="overLine"></p>
+      <p id="overBest" class="question"></p>
+      <button id="retryBtn" class="btn btn--yes btn--big" type="button"></button>
+      <a id="dareBtn" class="btn btn--no btn--big" target="_blank" rel="noopener"></a>
+      <button id="homeBtn" class="btn btn--no btn--big" type="button"></button>
+      <button class="support-btn" type="button" data-support hidden></button>
+    </section>
 
     <section id="finale" class="sheet finale" hidden>
       <h2><span id="greeting"></span> <span id="toName" dir="auto"></span></h2>
@@ -144,6 +171,14 @@
         </div>
       </div>
     </section>
+
+    <dialog id="support" class="support" aria-labelledby="supportTitle">
+      <h2 id="supportTitle"></h2>
+      <p id="supportText"></p>
+      <p id="supportNumber" class="support__number" dir="ltr"></p>
+      <button id="copyNumber" class="btn btn--yes btn--big" type="button"></button>
+      <button id="closeSupport" class="btn btn--no btn--big" type="button"></button>
+    </dialog>
   </main>
 
 </body>
